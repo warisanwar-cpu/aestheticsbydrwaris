@@ -1,5 +1,5 @@
 // Creates the CRM database if needed, applies migrations, and creates the first
-// admin. Runs before every deploy; safe to run repeatedly.
+// admin. Runs every time the app starts (npm start); safe to run repeatedly.
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
@@ -8,10 +8,20 @@ import { hashPassword } from "../src/lib/password.mjs";
 const { DATABASE_URL, ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_NAME } = process.env;
 if (!DATABASE_URL) throw new Error("DATABASE_URL is not set");
 
-async function connect(url) {
-  const client = new pg.Client({ connectionString: url });
-  await client.connect();
-  return client;
+// Railway's private network can take a few seconds to come up in a new container.
+const NOT_READY = ["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ETIMEDOUT"];
+
+async function connect(url, attempts = 10) {
+  const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 10_000 });
+  try {
+    await client.connect();
+    return client;
+  } catch (err) {
+    if (attempts <= 1 || !NOT_READY.includes(err.code)) throw err;
+    console.log(`Database not reachable yet (${err.code}), retrying...`);
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    return connect(url, attempts - 1);
+  }
 }
 
 async function connectOrCreate() {

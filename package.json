@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "start": "npm run db:migrate && next start",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "db:local": "node scripts/db-local.mjs",

@@ -32,7 +32,7 @@ After editing `src/db/schema.ts`, run `npm run db:generate` and commit the new m
 
 3. Deploy, then **Settings > Networking > Generate Domain**.
 
-Each deploy runs `npm run db:migrate` first. It creates the `waris_crm` database if it is missing and refuses to run against n8n's own database.
+`npm start` runs `npm run db:migrate` first. It creates the `waris_crm` database if it is missing and refuses to run against n8n's own database.
 
 ## Connect n8n
 
