@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, CalendarDays, LayoutDashboard, MessagesSquare, RefreshCw, UserCog, Users } from "lucide-react";
+import { BarChart3, CalendarDays, LayoutDashboard, MessagesSquare, UserCog, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -16,13 +16,8 @@ const groups = [
   },
   { title: "Insights", items: [{ href: "/reports", label: "Reports", icon: BarChart3 }] },
 ];
-const adminGroup = {
-  title: "Admin",
-  items: [
-    { href: "/import", label: "Google data", icon: RefreshCw },
-    { href: "/users", label: "Users", icon: UserCog },
-  ],
-};
+// The Google data page (/import) is set up once and left out of the menu on purpose.
+const adminGroup = { title: "Admin", items: [{ href: "/users", label: "Users", icon: UserCog }] };
 
 export function Nav({ isAdmin, waiting, onNavigate }: { isAdmin: boolean; waiting: number; onNavigate: () => void }) {
   const path = usePathname();

@@ -41,7 +41,9 @@ The CRM can read what the WhatsApp workflow already saves, without changing n8n:
 
 1. In Google Cloud, open the OAuth client and add `https://your-crm-domain/api/google/callback` under **Authorized redirect URIs**.
 2. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_SHEET_ID` and `GOOGLE_CALENDAR_ID`.
-3. In the CRM, open **Google data** as admin and choose **Connect Google**.
+3. As admin, open `https://your-crm-domain/import` (not in the menu, because it is needed only once) and choose **Connect Google**.
+
+If a source stops syncing for an hour, admins see a warning on the dashboard.
 
 ## Connect n8n (alternative)
 
@@ -59,7 +61,7 @@ This also brings WhatsApp names and voice notes, which the sheet does not have.
    - `Send Image Reply` to `CRM Log Media`
    - `Is Image?` **false** output to `CRM Log Media` (voice notes and documents)
 4. **Bookings:** import `2-calendar-sync.json` as a new workflow, select credentials, activate it.
-5. **Old data:** import `3-import-old-data.json`, select credentials, run it once. For chats only, you can instead upload the sheet as CSV on the CRM's Import page. Repeating either does not create duplicates.
+5. **Old data:** import `3-import-old-data.json`, select credentials, run it once. For chats only, you can instead upload the sheet as CSV on the CRM's `/import` page. Repeating either does not create duplicates.
 
 If the CRM is down, WhatsApp replies continue.
 

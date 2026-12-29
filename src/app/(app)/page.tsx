@@ -7,6 +7,7 @@ import { Section, StatTile } from "@/components/ui";
 import { db } from "@/db";
 import { appointments, patients } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
+import { syncIsStale } from "@/lib/google-sync";
 import { listAppointments } from "@/lib/queries";
 import { clinicDay, dayRange, formatDate, greeting } from "@/lib/time";
 
@@ -27,6 +28,7 @@ export default async function Dashboard() {
   ]);
 
   const now = new Date();
+  const stale = user.role === "admin" && (await syncIsStale());
   const visitsToday = todayRows.filter((row) => row.status !== "cancelled").length;
   const stats = [
     { label: "Visits today", value: visitsToday, href: "/appointments", icon: CalendarDays, tone: "blue" },
@@ -60,6 +62,13 @@ export default async function Dashboard() {
           <StatTile key={stat.label} {...stat} />
         ))}
       </div>
+
+      {stale && (
+        <p role="alert" className="mb-6 rounded-3xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
+          New data from Google has stopped coming in, so recent chats or bookings may be missing.{" "}
+          <Link href="/import" className="font-semibold underline">See what is wrong</Link>
+        </p>
+      )}
 
       {unmarked.n > 0 && (
         <p className="mb-6 rounded-3xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">

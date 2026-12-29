@@ -169,6 +169,18 @@ async function runSync() {
   await save({ status });
 }
 
+const STALE_MS = 60 * 60_000;
+/** True when a connected source has not synced for an hour. */
+export async function syncIsStale() {
+  const [account] = await db().select({ status: googleAccount.status }).from(googleAccount).where(eq(googleAccount.id, 1));
+  if (!account) return false;
+  return (["sheet", "calendar", "drive"] as const).some((name) => {
+    const source = account.status[name];
+    // Without any success yet, an error means the setup itself needs attention.
+    return source?.at ? Date.now() - Date.parse(source.at) > STALE_MS : Boolean(source?.error);
+  });
+}
+
 let running: Promise<void> | null = null;
 /** Joins a sync that is already under way instead of starting a second one. */
 export function syncGoogle() {
