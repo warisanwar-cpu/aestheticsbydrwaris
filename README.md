@@ -29,6 +29,7 @@ After editing `src/db/schema.ts`, run `npm run db:generate` and commit the new m
    | `DATABASE_URL` | `postgresql://${{Postgres.PGUSER}}:${{Postgres.PGPASSWORD}}@${{Postgres.PGHOST}}:${{Postgres.PGPORT}}/waris_crm` |
    | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | The first admin's login |
    | `CRM_WEBHOOK_SECRET` | A long random value |
+   | `GEMINI_API_KEY` | Optional: summaries and AI charts |
 
 3. Deploy, then **Settings > Networking > Generate Domain**.
 
@@ -48,9 +49,13 @@ After editing `src/db/schema.ts`, run `npm run db:generate` and commit the new m
    - `Send Image Reply` to `CRM Log Media`
    - `Is Image?` **false** output to `CRM Log Media` (voice notes and documents)
 4. **Bookings:** import `2-calendar-sync.json` as a new workflow, select credentials, activate it.
-5. **Old data:** import `3-import-old-data.json`, select credentials, run it once. Running it again does not create duplicates.
+5. **Old data:** import `3-import-old-data.json`, select credentials, run it once. For chats only, you can instead upload the sheet as CSV on the CRM's Import page. Repeating either does not create duplicates.
 
 If the CRM is down, WhatsApp replies continue.
+
+## AI analysis
+
+While the app runs, it sends chats that have been quiet for 5 minutes to Gemini, which returns a summary, treatments, topics and interest level. Names and phone numbers stored in the CRM are not sent, but anything a patient typed in the chat is. Set `GEMINI_MODEL` to use another model.
 
 ## How data is matched
 

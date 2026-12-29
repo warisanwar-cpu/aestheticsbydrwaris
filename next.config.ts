@@ -4,6 +4,8 @@ import type { NextConfig } from "next";
 // request and cacheComponents / partialPrefetching are left off.
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Chat history files uploaded on the Import page.
+  experimental: { serverActions: { bodySizeLimit: "20mb" } },
   turbopack: {
     rules: {
       "*.css": {

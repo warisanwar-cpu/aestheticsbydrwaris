@@ -6,17 +6,18 @@ import { appointments, patients, type Appointment, type AppointmentStatus, type 
 import { formatPhone } from "@/lib/phone";
 import { clinicDay, dayRange, formatDate, formatTime } from "@/lib/time";
 import { StatusButton } from "./appointment-list";
+import { Avatar } from "./avatar";
 import { sourceLabels, stageLabels } from "./ui";
 
 const PER_COLUMN = 15;
 type Card = { patient: Patient; visit: Appointment | null };
 
-const columns: { stage: Stage; status: AppointmentStatus | null; bar: string }[] = [
-  { stage: "lead", status: null, bar: "bg-brand-500" },
-  { stage: "booked", status: "scheduled", bar: "bg-blue-500" },
-  { stage: "arrived", status: "arrived", bar: "bg-violet-500" },
-  { stage: "visited", status: "visited", bar: "bg-green-600" },
-  { stage: "no_show", status: "no_show", bar: "bg-amber-500" },
+const columns: { stage: Stage; status: AppointmentStatus | null; tone: string }[] = [
+  { stage: "lead", status: null, tone: "tone-orange" },
+  { stage: "booked", status: "scheduled", tone: "tone-blue" },
+  { stage: "arrived", status: "arrived", tone: "tone-violet" },
+  { stage: "visited", status: "visited", tone: "tone-green" },
+  { stage: "no_show", status: "no_show", tone: "tone-gold" },
 ];
 
 async function loadCards(stage: Stage, status: AppointmentStatus | null): Promise<Card[]> {
@@ -51,19 +52,24 @@ async function loadCards(stage: Stage, status: AppointmentStatus | null): Promis
 function PatientCard({ patient, visit }: Card) {
   const walkIn = visit ? visit.walkIn : patient.source === "walk_in";
   return (
-    <li className="rounded-lg border border-stone-200 bg-white p-3">
-      <Link href={`/patients/${patient.id}`} className="block font-semibold break-words hover:text-brand-600 hover:underline">
-        {patient.name ?? formatPhone(patient.phone)}
-      </Link>
-      {patient.name && <p className="text-sm text-stone-600 tabular-nums">{formatPhone(patient.phone)}</p>}
-      {(visit?.treatment ?? patient.treatment) && <p className="mt-1 text-sm">{visit?.treatment ?? patient.treatment}</p>}
-      <p className="mt-1 text-xs text-stone-600">
+    <li className="rounded-2xl border border-ink/10 bg-white p-3 shadow-sm transition hover:border-brand-500 hover:shadow-md">
+      <div className="flex items-center gap-2.5">
+        <Avatar name={patient.name} size="size-9" />
+        <div className="min-w-0">
+          <Link href={`/patients/${patient.id}`} className="block text-sm font-semibold break-words hover:text-brand-600 hover:underline">
+            {patient.name ?? formatPhone(patient.phone)}
+          </Link>
+          {patient.name && <p className="text-xs text-muted tabular-nums">{formatPhone(patient.phone)}</p>}
+        </div>
+      </div>
+      {(visit?.treatment ?? patient.treatment) && <p className="mt-2 text-sm">{visit?.treatment ?? patient.treatment}</p>}
+      <p className="mt-1 text-xs text-muted">
         {visit
           ? `${formatDate(visit.startsAt)}, ${formatTime(visit.startsAt)}`
           : `Since ${formatDate(patient.createdAt)}`}
       </p>
       <p className="mt-2 flex flex-wrap gap-1.5 text-xs font-medium">
-        <span className={`rounded-full px-2 py-0.5 ${walkIn ? "bg-violet-100 text-violet-800" : "bg-stone-100 text-stone-700"}`}>
+        <span className={`rounded-full px-2 py-0.5 ${walkIn ? "bg-violet-100 text-violet-800" : "bg-ink/8 text-ink"}`}>
           {walkIn ? "Walk-in" : sourceLabels[patient.source]}
         </span>
         {patient.needsFollowUp && (
@@ -82,10 +88,10 @@ function PatientCard({ patient, visit }: Card) {
         {visit?.status === "arrived" && <StatusButton id={visit.id} status="visited" label="Visit done" />}
         {(patient.stage === "lead" || patient.stage === "no_show") && (
           <>
-            <Link href={`/patients/${patient.id}#book`} className="btn px-2.5 py-1 text-xs">Book</Link>
+            <Link href={`/patients/${patient.id}#book`} className="btn btn-sm">Book</Link>
             <form action={markArrived}>
               <input type="hidden" name="id" value={patient.id} />
-              <button className="btn px-2.5 py-1 text-xs">Arrived</button>
+              <button className="btn btn-sm">Arrived</button>
             </form>
           </>
         )}
@@ -100,23 +106,23 @@ export async function Pipeline() {
     ...columns.map(({ stage, status }) => loadCards(stage, status)),
   ]);
   return (
-    <div className="-mx-4 overflow-x-auto px-4 pb-2 md:mx-0 md:px-0">
-      <div className="grid min-w-[70rem] grid-cols-5 items-start gap-3">
-        {columns.map(({ stage, bar }, i) => {
+    <div className="-mx-3 overflow-x-auto px-3 pb-4 sm:-mx-5 sm:px-5 lg:-mx-6 lg:px-6">
+      <div className="grid min-w-[66rem] grid-cols-5 items-start gap-3">
+        {columns.map(({ stage, tone }, i) => {
           const total = counts.find((row) => row.stage === stage)?.n ?? 0;
           return (
-            <section key={stage} aria-label={stageLabels[stage]} className="rounded-xl bg-stone-100 p-2">
-              <div className="flex items-center gap-2 px-1 pt-1 pb-3">
-                <span className={`size-2.5 rounded-full ${bar}`} />
+            <section key={stage} aria-label={stageLabels[stage]} className={`card animate-reveal ${tone}`}>
+              <div className="tone-head flex min-h-12 items-center gap-2 rounded-t-[1.45rem] px-4">
+                <span aria-hidden className="size-2.5 rounded-full bg-(--tone)" />
                 <h3 className="flex-1 font-semibold">{stageLabels[stage]}</h3>
-                <span className="text-sm font-medium text-stone-600 tabular-nums">{total}</span>
+                <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold tabular-nums">{total}</span>
               </div>
-              {cards[i].length === 0 && <p className="px-1 pb-3 text-sm text-stone-600">No patients</p>}
-              <ul className="max-h-[36rem] space-y-2 overflow-y-auto">
+              {cards[i].length === 0 && <p className="px-4 py-6 text-center text-sm text-muted">No patients</p>}
+              <ul className="max-h-[36rem] space-y-2.5 overflow-y-auto p-3 empty:hidden">
                 {cards[i].map((card) => <PatientCard key={card.patient.id} {...card} />)}
               </ul>
               {total > cards[i].length && (
-                <Link href={`/patients?stage=${stage}`} className="block px-1 pt-3 pb-1 text-sm font-medium text-brand-600 hover:underline">
+                <Link href={`/patients?stage=${stage}`} className="block border-t border-line px-4 py-3 text-sm font-medium text-brand-600 hover:underline">
                   View all {total}
                 </Link>
               )}

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseEvent } from "../src/lib/calendar-event";
+import { parseSheetTime, readChatSheet } from "../src/lib/chat-sheet";
+import { parseCsv } from "../src/lib/csv";
 import { formatPhone, normalizePhone } from "../src/lib/phone";
 import { clinicDay, dayRange, isDay, parseClinicDateTime, shiftDay } from "../src/lib/time";
 
@@ -30,4 +32,27 @@ test("clinic days use Pakistan time", () => {
   assert.equal(parseClinicDateTime("2026-12-30T15:00")?.toISOString(), "2026-12-30T10:00:00.000Z");
   assert.equal(parseClinicDateTime("nope"), null);
   assert.equal(isDay("2026-13-01"), false);
+});
+
+test("csv with quotes, commas and line breaks", () => {
+  assert.deepEqual(parseCsv('\uFEFFa,b\r\n"x, ""y""\nz",2\r\n\r\n'), [["a", "b"], ['x, "y"\nz', "2"]]);
+});
+
+test("chat history sheet", () => {
+  const head = "Conversation Id,Customer Message,Ai Replies,Time Stamp,Status,Intent,Appointment Date\n";
+  const result = readChatSheet(
+    head +
+      '923001234567,"Hair PRP, price?",Costs vary,2026-11-01T12:00:00.000+05:00,replied,general inquiry,\n' +
+      "9.23001E+11,hi,hello,2026-11-01T12:00:00.000+05:00,replied,x,\n" +
+      "923001234567,no time,hello,,replied,x,\n",
+  );
+  assert.ok("chats" in result);
+  assert.equal(result.skipped, 2);
+  assert.deepEqual(result.chats, [{
+    phone: "923001234567", text: "Hair PRP, price?", reply: "Costs vary", type: "text",
+    sentAt: new Date("2026-11-01T07:00:00Z"), externalId: "sheet-923001234567-2026-11-01T12:00:00.000+05:00",
+  }]);
+  assert.ok("error" in readChatSheet("a,b\n1,2"));
+  assert.equal(parseSheetTime("2026-11-01 12:00:00")?.toISOString(), "2026-11-01T07:00:00.000Z");
+  assert.equal(parseSheetTime("11/1/2026 12:00:00")?.toISOString(), "2026-11-01T07:00:00.000Z");
 });

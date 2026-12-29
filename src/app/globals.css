@@ -1,42 +1,91 @@
 @import "tailwindcss";
 
-/* Orange sampled from the clinic logo (#EF5824). 600 is darker so white text
-   on buttons and orange text on white stay readable. */
-@theme inline {
-  --color-brand-50: #fff5f1;
-  --color-brand-100: #ffe6dc;
+/* White and orange from the clinic logo (#EF5824) on warm white, with charcoal
+   for the menu. 600 is darker so white text on buttons stays readable. */
+@theme {
+  --color-ink: #1f1b19;
+  --color-muted: #625a55;
+  --color-line: #ece3dc;
+  --color-canvas: #fbf7f4;
+  --color-brand-50: #fff3ed;
+  --color-brand-100: #ffe1d4;
   --color-brand-500: #ef5824;
   --color-brand-600: #cf4412;
   --color-brand-700: #a9360d;
+  --color-gold: #f3a73b;
+  --color-sky: #2a78d6;
+  --color-leaf: #2f8f4e;
+  --color-plum: #7a4fb5;
+
+  --animate-reveal: reveal 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  @keyframes reveal {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+@theme inline {
   --font-sans: var(--font-figtree), system-ui, sans-serif;
 }
 
+/* A section's colour. Cards get a tinted heading and keep a light body. */
+@utility tone-orange { --tone: var(--color-brand-500); }
+@utility tone-gold { --tone: var(--color-gold); }
+@utility tone-blue { --tone: var(--color-sky); }
+@utility tone-green { --tone: var(--color-leaf); }
+@utility tone-violet { --tone: var(--color-plum); }
+@utility tone-grey { --tone: var(--color-ink); }
+@utility tone-head {
+  background: linear-gradient(100deg, color-mix(in srgb, var(--tone) 18%, #fff), color-mix(in srgb, var(--tone) 5%, #fff));
+  border-bottom: 1px solid color-mix(in srgb, var(--tone) 24%, transparent);
+}
+@utility tone-tile {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--tone) 18%, #fff), #fff 75%);
+  border: 1px solid color-mix(in srgb, var(--tone) 28%, transparent);
+  box-shadow: 0 1px 2px rgb(31 27 25 / 0.05), 0 20px 44px -28px rgb(31 27 25 / 0.3);
+}
+@utility dark-panel {
+  background: linear-gradient(160deg, #35302d, #171412);
+  color: #fff;
+}
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
 @layer base {
+  html { color-scheme: light; }
   body {
-    @apply bg-stone-50 text-stone-900;
+    @apply bg-canvas text-ink;
+    background-image: linear-gradient(120deg, #fdfaf7, #fff 48%, #fff1ea);
+    background-attachment: fixed;
   }
-  button:not(:disabled) {
-    @apply cursor-pointer;
-  }
-  :focus-visible {
-    @apply outline-2 outline-offset-2 outline-brand-500;
+  button:not(:disabled), select, summary { cursor: pointer; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
+  * { scrollbar-width: thin; scrollbar-color: rgb(31 27 25 / 0.25) transparent; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   }
 }
 
 @layer components {
   .card {
-    @apply rounded-xl border border-stone-200 bg-white;
+    @apply rounded-3xl border border-ink/10 bg-white;
+    box-shadow: 0 1px 2px rgb(31 27 25 / 0.05), 0 20px 44px -28px rgb(31 27 25 / 0.3);
   }
   .btn {
-    @apply inline-flex items-center justify-center rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-60;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-ink/15 bg-white px-4 text-sm font-semibold whitespace-nowrap text-ink transition hover:border-brand-500 hover:bg-brand-50 disabled:opacity-60;
+  }
+  .btn-sm {
+    @apply min-h-8 px-3 text-xs;
   }
   .btn-primary {
-    @apply inline-flex items-center justify-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-brand-600 px-5 text-sm font-semibold whitespace-nowrap text-white transition hover:bg-brand-700 disabled:opacity-60;
+    box-shadow: 0 8px 22px -10px rgb(207 68 18 / 0.8);
   }
   .input {
-    @apply w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm;
+    @apply block min-h-10 w-full rounded-2xl border border-ink/20 bg-white px-4 py-2 text-base outline-none transition placeholder:text-muted/80 focus:border-brand-500 focus:shadow-[0_0_0_4px_rgb(239_88_36/0.18)] sm:text-sm;
   }
   .label {
-    @apply mb-1 block text-sm font-medium text-stone-700;
+    @apply mb-1.5 block text-sm font-medium;
   }
 }

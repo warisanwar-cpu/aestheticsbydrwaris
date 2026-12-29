@@ -1,9 +1,11 @@
 import { desc, eq } from "drizzle-orm";
+import { CalendarDays, IdCard, MessagesSquare, NotebookPen } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { AppointmentList } from "@/components/appointment-list";
 import { ChatThread } from "@/components/chat-thread";
+import { InsightCard } from "@/components/insight-card";
 import { PatientFields } from "@/components/patient-fields";
 import { PageHeader, Section, sourceLabels, StageBadge } from "@/components/ui";
 import { db } from "@/db";
@@ -39,7 +41,7 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
     <>
       <PageHeader title={patient.name ?? "No name yet"}>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-stone-600">{sourceLabels[patient.source]}</span>
+          <span className="text-sm text-muted">{sourceLabels[patient.source]}</span>
           <StageBadge stage={patient.stage} />
           {patient.stage !== "arrived" && (
             <form action={markArrived}>
@@ -59,7 +61,7 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
       </PageHeader>
 
       {patient.needsFollowUp && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-500 bg-brand-50 px-4 py-3 text-sm">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-brand-500 bg-brand-50 px-4 py-3 text-sm">
           <p>This patient is waiting for a reply from your team on {formatPhone(patient.phone)}.</p>
           <form action={markFollowedUp}>
             <input type="hidden" name="id" value={id} />
@@ -70,7 +72,7 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="space-y-6">
-          <Section title="Details">
+          <Section title="Details" icon={IdCard} tone="gold">
             <div className="p-4">
               <ActionForm action={updatePatient.bind(null, id)} submit="Save details">
                 <PatientFields patient={patient} />
@@ -78,9 +80,9 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
             </div>
           </Section>
 
-          <Section title="Appointments">
+          <Section title="Appointments" icon={CalendarDays} tone="blue">
             <AppointmentList rows={visits} showDate empty="No appointments yet." />
-            <div id="book" className="scroll-mt-4 border-t border-stone-200 p-4">
+            <div id="book" className="scroll-mt-4 border-t border-line p-4">
               <ActionForm action={addAppointment.bind(null, id)} submit="Add appointment">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
@@ -92,31 +94,32 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
                     <input className="input" id="visitTreatment" name="treatment" placeholder={patient.treatment ?? ""} />
                   </div>
                 </div>
-                <p className="text-sm text-stone-600">
+                <p className="text-sm text-muted">
                   Add it to Google Calendar too. The WhatsApp assistant only sees the calendar and could give this slot to someone else.
                 </p>
               </ActionForm>
             </div>
           </Section>
 
-          <Section title="Notes">
+          <Section title="Notes" icon={NotebookPen} tone="green">
             <div className="p-4">
               <ActionForm action={addNote.bind(null, id)} submit="Save note">
                 <textarea className="input" name="body" rows={3} aria-label="New note" placeholder="Write a note about this patient" required />
               </ActionForm>
             </div>
-            <ul className="divide-y divide-stone-200">
+            <ul className="divide-y divide-line">
               {noteRows.map((note) => (
                 <li key={note.id} className="px-4 py-3 text-sm">
                   <p className="break-words whitespace-pre-wrap">{note.body}</p>
-                  <p className="mt-1 text-xs text-stone-600">{note.author ?? "Removed user"} · {formatDateTime(note.createdAt)}</p>
+                  <p className="mt-1 text-xs text-muted">{note.author ?? "Removed user"} · {formatDateTime(note.createdAt)}</p>
                 </li>
               ))}
             </ul>
           </Section>
         </div>
 
-        <Section title="WhatsApp chat">
+        <Section title="WhatsApp chat" icon={MessagesSquare}>
+          <InsightCard patientId={id} />
           <ChatThread messages={chat} className="max-h-[44rem]" />
         </Section>
       </div>

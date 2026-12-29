@@ -1,4 +1,5 @@
 import { asc } from "drizzle-orm";
+import { UserPlus, Users } from "lucide-react";
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/action-form";
 import { PasswordInput } from "@/components/password-input";
@@ -21,8 +22,8 @@ export default async function UsersPage() {
     <>
       <PageHeader title="Users" />
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
-        <Section title="Team">
-          <ul className="divide-y divide-stone-200">
+        <Section title="Team" icon={Users} tone="blue">
+          <ul className="divide-y divide-line">
             {rows.map((user) => (
               <li key={user.id} className="px-4 py-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -31,18 +32,18 @@ export default async function UsersPage() {
                       {user.name}
                       {!user.active && <span className="ml-2 text-xs text-red-700">Blocked</span>}
                     </p>
-                    <p className="text-sm break-all text-stone-600">{user.email} · {user.role === "admin" ? "Admin" : "Staff"}</p>
+                    <p className="text-sm break-all text-muted">{user.email} · {user.role === "admin" ? "Admin" : "Staff"}</p>
                   </div>
                   {user.id !== admin.id && (
                     <form action={setUserActive}>
                       <input type="hidden" name="id" value={user.id} />
                       <input type="hidden" name="active" value={String(!user.active)} />
-                      <button className="btn px-2.5 py-1 text-xs">{user.active ? "Block" : "Unblock"}</button>
+                      <button className="btn btn-sm">{user.active ? "Block" : "Unblock"}</button>
                     </form>
                   )}
                 </div>
                 <details className="mt-2 text-sm">
-                  <summary className="cursor-pointer text-stone-600">Change password</summary>
+                  <summary className="cursor-pointer text-muted">Change password</summary>
                   <ActionForm action={resetPassword.bind(null, user.id)} submit="Save" className="mt-2 flex flex-wrap items-center gap-2">
                     <PasswordInput autoComplete="new-password" minLength={8} placeholder="New password" aria-label={`New password for ${user.name}`} />
                   </ActionForm>
@@ -52,7 +53,7 @@ export default async function UsersPage() {
           </ul>
         </Section>
 
-        <Section title="Add user">
+        <Section title="Add user" icon={UserPlus}>
           <div className="p-4">
             <ActionForm action={createUser} submit="Add user">
               <div>

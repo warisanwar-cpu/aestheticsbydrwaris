@@ -115,6 +115,20 @@ export const notes = pgTable(
   (t) => [index("notes_patient_idx").on(t.patientId)],
 );
 
+/** What Gemini found in a patient's chat. */
+export const insights = pgTable("insights", {
+  patientId: integer("patient_id")
+    .primaryKey()
+    .references(() => patients.id, { onDelete: "cascade" }),
+  // Null when Gemini gave no usable answer.
+  summary: text("summary"),
+  interest: text("interest", { enum: ["hot", "warm", "cold"] }),
+  treatments: text("treatments").array().notNull(),
+  topics: text("topics").array().notNull(),
+  // The patient's last message time when this was written.
+  analysedUntil: time("analysed_until").notNull(),
+});
+
 export type Patient = typeof patients.$inferSelect;
 export type Appointment = typeof appointments.$inferSelect;
 export type Stage = Patient["stage"];

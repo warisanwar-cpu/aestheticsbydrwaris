@@ -1,4 +1,5 @@
 import { and, eq, gte, inArray, lt } from "drizzle-orm";
+import { CalendarDays } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AppointmentList } from "@/components/appointment-list";
@@ -40,7 +41,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
         />
       </PageHeader>
       {view === "day" && (
-        <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="mb-5 flex flex-wrap items-center gap-2">
           <Link className="btn" href={`/appointments?day=${shiftDay(day, -1)}`}>Previous</Link>
           <Link className="btn" href="/appointments">Today</Link>
           <Link className="btn" href={`/appointments?day=${shiftDay(day, 1)}`}>Next</Link>
@@ -50,7 +51,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
           </form>
         </div>
       )}
-      <Section title={title}>
+      <Section title={title} icon={CalendarDays} tone="blue">
         <AppointmentList rows={rows} showDate={view !== "day"} empty="No appointments here." />
       </Section>
     </>

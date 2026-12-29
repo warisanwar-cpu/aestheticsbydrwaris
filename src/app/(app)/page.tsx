@@ -1,16 +1,19 @@
+import { CalendarDays, CircleCheck, MessagesSquare, UserPlus } from "lucide-react";
 import { and, count, eq, gte, inArray, lt } from "drizzle-orm";
 import Link from "next/link";
 import { AppointmentList } from "@/components/appointment-list";
 import { Pipeline } from "@/components/pipeline";
-import { PageHeader, Section } from "@/components/ui";
+import { Section, StatTile } from "@/components/ui";
 import { db } from "@/db";
 import { appointments, patients } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { listAppointments } from "@/lib/queries";
-import { clinicDay, dayRange, formatDate } from "@/lib/time";
+import { clinicDay, dayRange, formatDate, greeting } from "@/lib/time";
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export default async function Dashboard() {
-  await requireUser();
+  const user = await requireUser();
   const day = clinicDay();
   const today = dayRange(day);
   const monthStart = dayRange(`${day.slice(0, 8)}01`).start;
@@ -23,43 +26,56 @@ export default async function Dashboard() {
     db().select({ n: count() }).from(appointments).where(and(inArray(appointments.status, ["scheduled", "arrived"]), lt(appointments.startsAt, today.start))),
   ]);
 
+  const now = new Date();
+  const visitsToday = todayRows.filter((row) => row.status !== "cancelled").length;
   const stats = [
-    { label: "Visits today", value: todayRows.filter((row) => row.status !== "cancelled").length, href: "/appointments" },
-    { label: "New patients today", value: newToday.n, href: "/patients" },
-    { label: "Waiting for a reply", value: waiting.n, href: "/inbox?filter=waiting" },
-    { label: "Visits done this month", value: visits.n, href: "/patients?stage=visited" },
-  ];
+    { label: "Visits today", value: visitsToday, href: "/appointments", icon: CalendarDays, tone: "blue" },
+    { label: "New patients today", value: newToday.n, href: "/patients", icon: UserPlus, tone: "orange" },
+    { label: "Waiting for a reply", value: waiting.n, href: "/inbox?filter=waiting", icon: MessagesSquare, tone: "gold" },
+    { label: "Visits done this month", value: visits.n, href: "/patients?stage=visited", icon: CircleCheck, tone: "green" },
+  ] as const;
 
   return (
     <>
-      <PageHeader title="Dashboard">
-        <div className="flex items-center gap-3">
-          <p className="text-sm text-stone-600">{formatDate(new Date())}</p>
-          <Link href="/patients/new?walkIn=1" className="btn-primary">Add walk-in</Link>
+      <section className="dark-panel relative mb-5 animate-reveal overflow-hidden rounded-3xl p-6 sm:p-8">
+        <div aria-hidden className="absolute -top-24 -right-16 size-72 rounded-full bg-[radial-gradient(circle,rgb(239_88_36/0.55),transparent_65%)]" />
+        <div aria-hidden className="absolute right-40 -bottom-32 size-72 rounded-full bg-[radial-gradient(circle,rgb(243_167_59/0.35),transparent_65%)]" />
+        <div className="relative flex flex-wrap items-end justify-between gap-5">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-gold">{formatDate(now)}</p>
+            <h1 className="mt-1 text-3xl font-bold tracking-tight break-words sm:text-4xl">{greeting(now)}, {user.name}</h1>
+            <p className="mt-2 text-white/85">
+              {plural(visitsToday, "visit")} today, {plural(waiting.n, "patient")} waiting for a reply.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/inbox" className="btn"><MessagesSquare size={16} /> Open inbox</Link>
+            <Link href="/patients/new?walkIn=1" className="btn-primary"><UserPlus size={16} /> Add walk-in</Link>
+          </div>
         </div>
-      </PageHeader>
+      </section>
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((stat) => (
-          <Link key={stat.label} href={stat.href} className="card p-4 hover:border-brand-500">
-            <p className="text-sm text-stone-600">{stat.label}</p>
-            <p className="mt-1 text-3xl font-semibold tabular-nums">{stat.value}</p>
-          </Link>
+          <StatTile key={stat.label} {...stat} />
         ))}
       </div>
 
       {unmarked.n > 0 && (
-        <p className="mb-6 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <p className="mb-6 rounded-3xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           {unmarked.n} past {unmarked.n === 1 ? "appointment is" : "appointments are"} not marked as visited or no-show.{" "}
           <Link href="/appointments?view=unmarked" className="font-semibold underline">Update now</Link>
         </p>
       )}
 
-      <h2 className="mb-3 text-lg font-semibold">Patient pipeline</h2>
+      <h2 className="mt-8 mb-3 flex items-center gap-2.5 text-xl font-bold tracking-tight">
+        <span aria-hidden className="h-5 w-1.5 rounded-full bg-gradient-to-b from-brand-500 to-gold" />
+        Patient pipeline
+      </h2>
       <Pipeline />
 
-      <div className="mt-6">
-        <Section title="Today's visits">
+      <div className="mt-4">
+        <Section title="Today's visits" icon={CalendarDays} tone="blue">
           <AppointmentList rows={todayRows} empty="No visits booked for today." />
         </Section>
       </div>

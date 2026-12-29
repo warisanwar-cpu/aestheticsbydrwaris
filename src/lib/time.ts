@@ -14,6 +14,11 @@ export const formatDate = (d: Date) => dateFmt.format(d);
 export const formatTime = (d: Date) => timeFmt.format(d);
 export const formatDateTime = (d: Date) => `${formatDate(d)}, ${formatTime(d)}`;
 
+export function greeting(now: Date) {
+  const hour = (now.getUTCHours() + 5) % 24;
+  return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+}
+
 /** YYYY-MM-DD in clinic time. */
 export const clinicDay = (d = new Date()) => isoDay.format(d);
 

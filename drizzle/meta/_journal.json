@@ -15,6 +15,13 @@
       "when": 1798541926582,
       "tag": "0001_walk_in",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798543536783,
+      "tag": "0002_insights",
+      "breakpoints": true
     }
   ]
 }

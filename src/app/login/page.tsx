@@ -12,9 +12,9 @@ export default async function LoginPage() {
   if (await getUser()) redirect("/");
   return (
     <main className="flex min-h-dvh items-center justify-center p-4">
-      <div className="card w-full max-w-sm p-6">
+      <div className="card w-full max-w-sm animate-reveal p-7">
         <Image src="/logo.webp" alt="Dr. Waris Anwar Aesthetics" width={350} height={86} priority unoptimized className="mb-6 h-auto w-full" />
-        <h1 className="mb-4 text-lg font-semibold">Sign in</h1>
+        <h1 className="mb-4 text-xl font-bold">Sign in</h1>
         <ActionForm action={login} submit="Sign in">
           <div>
             <label className="label" htmlFor="email">Email</label>

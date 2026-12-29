@@ -13,7 +13,7 @@ export default async function NewPatientPage({ searchParams }: PageProps<"/patie
   return (
     <>
       <PageHeader title="Add patient" />
-      <div className="card max-w-2xl p-4">
+      <div className="card max-w-2xl p-5">
         <ActionForm action={createPatient} submit="Save patient">
           <PatientFields />
           <label className="flex items-center gap-2 text-sm font-medium">

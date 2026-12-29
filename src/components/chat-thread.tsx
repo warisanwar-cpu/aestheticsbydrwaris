@@ -16,12 +16,12 @@ export function ChatThread({
       {rows.map((message) => (
         <li
           key={message.id}
-          className={`max-w-[85%] rounded-xl px-3 py-2 text-sm ${
-            message.direction === "in" ? "self-start bg-stone-100" : "self-end bg-brand-50"
+          className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm ${
+            message.direction === "in" ? "self-start rounded-bl-md bg-ink/5" : "self-end rounded-br-md bg-brand-100"
           }`}
         >
           <p className="break-words whitespace-pre-wrap">{message.body}</p>
-          <p className="mt-1 text-xs text-stone-600">
+          <p className="mt-1 text-xs text-muted">
             {message.direction === "in" ? "Patient" : "AI assistant"} · {formatDateTime(message.sentAt)}
           </p>
         </li>

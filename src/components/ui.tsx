@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { AppointmentStatus, Patient, Stage } from "@/db/schema";
@@ -32,8 +33,8 @@ const tones: Record<Stage | AppointmentStatus, string> = {
   arrived: "bg-violet-100 text-violet-800",
   visited: "bg-green-100 text-green-800",
   no_show: "bg-amber-100 text-amber-900",
-  cancelled: "bg-stone-200 text-stone-700",
-  closed: "bg-stone-200 text-stone-700",
+  cancelled: "bg-ink/8 text-ink",
+  closed: "bg-ink/8 text-ink",
 };
 
 const Badge = ({ tone, children }: { tone: string; children: ReactNode }) => (
@@ -51,18 +52,74 @@ export const StatusBadge = ({ status }: { status: AppointmentStatus }) => (
 
 export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-2xl font-semibold">{title}</h1>
+    <div className="mb-6 flex animate-reveal flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 items-stretch gap-3">
+        <span aria-hidden className="w-1 shrink-0 rounded-full bg-gradient-to-b from-brand-500 to-gold" />
+        <h1 className="min-w-0 text-2xl font-bold tracking-tight break-words sm:text-3xl">{title}</h1>
+      </div>
       {children}
     </div>
   );
 }
 
-export function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
+export type Tone = "orange" | "gold" | "blue" | "green" | "violet" | "grey";
+const toneClass: Record<Tone, string> = {
+  orange: "tone-orange",
+  gold: "tone-gold",
+  blue: "tone-blue",
+  green: "tone-green",
+  violet: "tone-violet",
+  grey: "tone-grey",
+};
+const solid: Record<Tone, string> = {
+  orange: "bg-brand-600 text-white",
+  gold: "bg-gold text-ink",
+  blue: "bg-sky text-white",
+  green: "bg-leaf text-white",
+  violet: "bg-plum text-white",
+  grey: "bg-ink text-white",
+};
+
+const IconBox = ({ icon: Icon, tone }: { icon: LucideIcon; tone: Tone }) => (
+  <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-xl ${solid[tone]}`}>
+    <Icon size={17} />
+  </span>
+);
+
+export function StatTile({ label, value, icon, tone, href }: { label: string; value: string | number; icon: LucideIcon; tone: Tone; href?: string }) {
+  const body = (
+    <>
+      <span className="flex items-center justify-between gap-2">
+        <span className="text-sm text-ink/75">{label}</span>
+        <IconBox icon={icon} tone={tone} />
+      </span>
+      <span className="mt-2 block text-3xl font-bold tracking-tight">{value}</span>
+    </>
+  );
+  const shape = `tone-tile block animate-reveal rounded-3xl p-4 sm:p-5 ${toneClass[tone]}`;
+  return href ? <Link href={href} className={`${shape} transition hover:-translate-y-0.5`}>{body}</Link> : <div className={shape}>{body}</div>;
+}
+
+export function Section({
+  title,
+  icon,
+  tone = "orange",
+  aside,
+  children,
+}: {
+  title: string;
+  icon: LucideIcon;
+  tone?: Tone;
+  aside?: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <section className="card">
-      <div className="flex items-center justify-between gap-3 border-b border-stone-200 px-4 py-3">
-        <h2 className="font-semibold">{title}</h2>
+    <section className={`card min-w-0 animate-reveal ${toneClass[tone]}`}>
+      <div className="tone-head flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-t-[1.45rem] px-4 py-2">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <IconBox icon={icon} tone={tone} />
+          <h2 className="min-w-0 font-semibold break-words">{title}</h2>
+        </div>
         {aside}
       </div>
       {children}
@@ -71,21 +128,19 @@ export function Section({ title, aside, children }: { title: string; aside?: Rea
 }
 
 export const Empty = ({ children }: { children: ReactNode }) => (
-  <p className="px-4 py-8 text-center text-sm text-stone-600">{children}</p>
+  <p className="px-4 py-8 text-center text-sm text-muted">{children}</p>
 );
 
 export function Tabs({ items }: { items: { href: string; label: string; active: boolean }[] }) {
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="no-scrollbar inline-flex max-w-full overflow-x-auto rounded-full border border-ink/10 bg-ink/5 p-1">
       {items.map((item) => (
         <Link
           key={item.href}
           href={item.href}
           aria-current={item.active ? "page" : undefined}
-          className={`rounded-full border px-3 py-1.5 text-sm font-medium ${
-            item.active
-              ? "border-brand-600 bg-brand-600 text-white"
-              : "border-stone-300 bg-white text-stone-700 hover:bg-stone-50"
+          className={`flex min-h-9 shrink-0 items-center rounded-full px-4 text-sm font-semibold whitespace-nowrap transition ${
+            item.active ? "bg-ink text-white shadow-md" : "text-muted hover:text-ink"
           }`}
         >
           {item.label}

@@ -2,7 +2,9 @@ import { and, desc, eq, ilike, isNotNull, or, sql } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { Avatar } from "@/components/avatar";
 import { ChatThread } from "@/components/chat-thread";
+import { InsightCard } from "@/components/insight-card";
 import { Empty, PageHeader, StageBadge, Tabs } from "@/components/ui";
 import { db } from "@/db";
 import { patients } from "@/db/schema";
@@ -77,32 +79,35 @@ export default async function InboxPage({ searchParams }: PageProps<"/inbox">) {
         />
       </PageHeader>
 
-      <div className="card grid overflow-hidden md:h-[calc(100dvh-9rem)] md:grid-cols-[22rem_1fr]">
-        <div className={`min-h-0 flex-col border-stone-200 md:flex md:border-r ${active ? "hidden" : "flex"}`}>
-          <form className="flex gap-2 border-b border-stone-200 p-3">
+      <div className="card grid animate-reveal overflow-hidden md:h-[calc(100dvh-12.5rem)] md:grid-cols-[22rem_1fr]">
+        <div className={`min-h-0 flex-col border-line md:flex md:border-r ${active ? "hidden" : "flex"}`}>
+          <form className="flex gap-2 border-b border-line p-3">
             {waiting && <input type="hidden" name="filter" value="waiting" />}
             <input key={q} className="input" type="search" name="q" defaultValue={q} placeholder="Search name, phone or message" aria-label="Search chats" />
             <button className="btn">Search</button>
           </form>
           {chats.length === 0 && <Empty>{q || waiting ? "No chats found." : "WhatsApp chats will appear here."}</Empty>}
-          <ul className="min-h-0 divide-y divide-stone-200 overflow-y-auto">
+          <ul className="min-h-0 space-y-0.5 overflow-y-auto p-2">
             {chats.map((chat) => (
               <li key={chat.id}>
                 <Link
                   href={link({ chat: chat.id })}
                   aria-current={chat.id === chatId ? "true" : undefined}
-                  className={`block px-4 py-3 ${chat.id === chatId ? "bg-brand-50" : "hover:bg-stone-50"}`}
+                  className={`flex items-center gap-3 rounded-2xl p-2.5 transition ${chat.id === chatId ? "bg-brand-100" : "hover:bg-ink/5"}`}
                 >
+                  <Avatar name={chat.name} />
+                  <span className="min-w-0 flex-1">
                   <span className="flex items-baseline justify-between gap-2">
                     <span className="truncate font-semibold">{chat.name ?? formatPhone(chat.phone)}</span>
                     {chat.lastMessageAt && (
-                      <span className="shrink-0 text-xs text-stone-600">
+                      <span className="shrink-0 text-xs text-muted">
                         {clinicDay(chat.lastMessageAt) === today ? formatTime(chat.lastMessageAt) : formatDate(chat.lastMessageAt)}
                       </span>
                     )}
                   </span>
-                  <span className="mt-0.5 block truncate text-sm text-stone-600">{chat.preview}</span>
+                  <span className="mt-0.5 block truncate text-sm text-muted">{chat.preview}</span>
                   {chat.needsFollowUp && <span className="mt-1 block text-xs font-semibold text-brand-600">Waiting for reply</span>}
+                  </span>
                 </Link>
               </li>
             ))}
@@ -112,11 +117,12 @@ export default async function InboxPage({ searchParams }: PageProps<"/inbox">) {
         <div className={`min-h-0 min-w-0 flex-col md:flex ${active ? "flex" : "hidden"}`}>
           {active ? (
             <>
-              <div className="flex flex-wrap items-center gap-3 border-b border-stone-200 px-4 py-3">
+              <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
                 <Link href={link({})} className="btn md:hidden">Back</Link>
+                <Avatar name={active.name} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{active.name ?? "No name yet"}</p>
-                  <p className="text-sm text-stone-600 tabular-nums">{formatPhone(active.phone)}</p>
+                  <p className="text-sm text-muted tabular-nums">{formatPhone(active.phone)}</p>
                 </div>
                 <StageBadge stage={active.stage} />
                 {active.needsFollowUp && (
@@ -127,6 +133,7 @@ export default async function InboxPage({ searchParams }: PageProps<"/inbox">) {
                 )}
                 <Link href={`/patients/${active.id}`} className="btn">Patient page</Link>
               </div>
+              <InsightCard patientId={active.id} />
               <ChatThread messages={thread} className="max-h-[70dvh] min-h-0 flex-1 md:max-h-none" />
             </>
           ) : (

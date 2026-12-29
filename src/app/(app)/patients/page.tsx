@@ -1,6 +1,8 @@
 import { and, count, desc, eq, ilike, or } from "drizzle-orm";
+import { UserPlus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Avatar } from "@/components/avatar";
 import { Empty, PageHeader, sourceLabels, StageBadge, stageLabels, Tabs } from "@/components/ui";
 import { db } from "@/db";
 import { patients, type Stage } from "@/db/schema";
@@ -57,7 +59,7 @@ export default async function PatientsPage({ searchParams }: PageProps<"/patient
   return (
     <>
       <PageHeader title="Patients">
-        <Link href="/patients/new" className="btn-primary">Add patient</Link>
+        <Link href="/patients/new" className="btn-primary"><UserPlus size={16} /> Add patient</Link>
       </PageHeader>
       <form className="mb-4 flex gap-2">
         {filter && <input type="hidden" name="stage" value={filter} />}
@@ -72,18 +74,18 @@ export default async function PatientsPage({ searchParams }: PageProps<"/patient
           <Empty>No patients found.</Empty>
         ) : (
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-stone-200 text-stone-600">
+            <thead className="border-b border-line text-muted">
               <tr>
                 {["Name", "Phone", "Treatment", "Source", "Status", "Added"].map((heading) => (
                   <th key={heading} className="px-4 py-3 font-medium">{heading}</th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-stone-200">
+            <tbody className="divide-y divide-line">
               {rows.map((p) => (
-                <tr key={p.id} className="hover:bg-stone-50">
+                <tr key={p.id} className="hover:bg-brand-50">
                   <td className="px-4 py-3">
-                    <Link href={`/patients/${p.id}`} className="font-medium hover:text-brand-600 hover:underline">{p.name ?? "No name yet"}</Link>
+                    <Link href={`/patients/${p.id}`} className="inline-flex items-center gap-3 font-semibold hover:text-brand-600 hover:underline"><Avatar name={p.name} size="size-9" />{p.name ?? "No name yet"}</Link>
                     {p.needsFollowUp && <span className="ml-2 text-xs font-medium whitespace-nowrap text-brand-600">Waiting for reply</span>}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap tabular-nums">{formatPhone(p.phone)}</td>
@@ -97,7 +99,7 @@ export default async function PatientsPage({ searchParams }: PageProps<"/patient
           </table>
         )}
       </div>
-      <div className="mt-4 flex items-center gap-3 text-sm text-stone-600">
+      <div className="mt-4 flex items-center gap-3 text-sm text-muted">
         <span>{total.n} {total.n === 1 ? "patient" : "patients"}</span>
         {page > 1 && <Link className="btn" href={link({ page: page - 1 })}>Previous</Link>}
         {page * PAGE_SIZE < total.n && <Link className="btn" href={link({ page: page + 1 })}>Next</Link>}
