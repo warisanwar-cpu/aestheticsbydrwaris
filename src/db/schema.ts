@@ -57,6 +57,26 @@ export const patients = pgTable(
   (t) => [index("patients_created_idx").on(t.createdAt)],
 );
 
+/** A treatment that a patient takes after a visit, often over several sessions. */
+export const procedures = pgTable(
+  "procedures",
+  {
+    id: serial("id").primaryKey(),
+    patientId: integer("patient_id")
+      .notNull()
+      .references(() => patients.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    doctor: text("doctor"),
+    // Agreed total in PKR. Null: not agreed yet.
+    price: integer("price"),
+    status: text("status", { enum: ["active", "completed", "stopped"] }).notNull().default("active"),
+    notes: text("notes"),
+    createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: time("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("procedures_patient_idx").on(t.patientId)],
+);
+
 export const appointments = pgTable(
   "appointments",
   {
@@ -65,6 +85,9 @@ export const appointments = pgTable(
     patientId: integer("patient_id").references(() => patients.id, {
       onDelete: "cascade",
     }),
+    // Set when this is a session of a procedure.
+    procedureId: integer("procedure_id").references(() => procedures.id, { onDelete: "set null" }),
+    sessionNo: integer("session_no"),
     googleEventId: text("google_event_id").unique(),
     // Name given for this booking; may differ from the patient's own name.
     bookedName: text("booked_name").notNull(),
@@ -80,6 +103,9 @@ export const appointments = pgTable(
     callResult: text("call_result", { enum: ["confirmed", "no_answer"] }),
     calledAt: time("called_at"),
     calledBy: integer("called_by").references(() => users.id, { onDelete: "set null" }),
+    // When staff marked the patient as arrived on the day itself, and who last changed the status.
+    arrivedAt: time("arrived_at"),
+    markedBy: integer("marked_by").references(() => users.id, { onDelete: "set null" }),
     // Came without a booking.
     walkIn: boolean("walk_in").notNull().default(false),
     // From the booking; calendar changes overwrite it.
@@ -87,6 +113,7 @@ export const appointments = pgTable(
     // Filled in by staff, never touched by the calendar sync.
     doctor: text("doctor"),
     treatmentDone: text("treatment_done"),
+    // No longer used: amounts were copied to `payments`.
     amount: integer("amount"),
     visitNotes: text("visit_notes"),
     createdAt: time("created_at").notNull().defaultNow(),
@@ -94,7 +121,28 @@ export const appointments = pgTable(
   (t) => [
     index("appointments_starts_idx").on(t.startsAt),
     index("appointments_patient_idx").on(t.patientId),
+    index("appointments_procedure_idx").on(t.procedureId),
   ],
+);
+
+export const payments = pgTable(
+  "payments",
+  {
+    id: serial("id").primaryKey(),
+    patientId: integer("patient_id")
+      .notNull()
+      .references(() => patients.id, { onDelete: "cascade" }),
+    procedureId: integer("procedure_id").references(() => procedures.id, { onDelete: "set null" }),
+    appointmentId: integer("appointment_id").references(() => appointments.id, { onDelete: "set null" }),
+    // In PKR.
+    amount: integer("amount").notNull(),
+    method: text("method", { enum: ["cash", "card", "bank", "wallet", "other"] }).notNull(),
+    note: text("note"),
+    paidAt: time("paid_at").notNull(),
+    receivedBy: integer("received_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: time("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("payments_patient_idx").on(t.patientId), index("payments_paid_idx").on(t.paidAt)],
 );
 
 export const messages = pgTable(
@@ -173,5 +221,7 @@ export const googleAccount = pgTable("google_account", {
 
 export type Patient = typeof patients.$inferSelect;
 export type Appointment = typeof appointments.$inferSelect;
+export type Procedure = typeof procedures.$inferSelect;
+export type Payment = typeof payments.$inferSelect;
 export type Stage = Patient["stage"];
 export type AppointmentStatus = Appointment["status"];

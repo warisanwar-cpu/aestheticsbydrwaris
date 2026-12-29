@@ -67,7 +67,7 @@ If the CRM is down, WhatsApp replies continue.
 
 ## AI analysis
 
-While the app runs, it sends chats that have been quiet for 2 minutes, and booking notes, to Gemini. It returns a summary, treatments, topics, interest level and stated details such as name, gender, age, city and concern. Empty patient fields are filled from this; anything staff typed is kept. The CRM's own name and phone fields are not sent, but anything a patient typed in the chat is. Set `GEMINI_MODEL` to use another model.
+While the app runs, it sends chats that have been quiet for 2 minutes, bookings, and what staff enter (treatment, concern, notes, visits and procedures) to Gemini. It returns a summary, treatments, topics, interest level and stated details such as name, gender, age, city and concern. Clients are sorted by these results, and saving something about a client sorts them again within about a minute. Empty fields are filled from this; anything staff typed is kept. The CRM's own name, phone, medical history and payment fields are not sent, but anything written in a chat, booking or note is. Set `GEMINI_MODEL` to use another model.
 
 ## How data is matched
 
@@ -76,10 +76,16 @@ While the app runs, it sends chats that have been quiet for 2 minutes, and booki
 - "Waiting for reply" is set when the assistant promises a human will respond, or when a patient sends media.
 - Changes in the CRM are not written back to Google Calendar.
 
+## Clients, patients and records
+
+- A WhatsApp message makes someone an **inquiry**. Real interest, judged by Gemini, or being added by staff makes them a **client**. A booked appointment that was not cancelled or missed makes them a **patient**. This changes by itself. Who actually came is on the Visits page.
+- After the first visit, staff can add procedures with weekly or monthly sessions. Payments can be added at any time. New sessions must also be added to Google Calendar, because the WhatsApp assistant only sees the calendar.
+- **PDF or CSV** on a client page opens a branded page to print or save as PDF, or to download as CSV. Staff notes are left out unless chosen.
+
 ## Roles
 
 Admins add users and choose their role on the Users page.
 
-- Admin: everything, including reports, users and Google data.
+- Admin: everything, including reports, the Payments page, deleting payments, users and Google data.
 - Doctor: patients, chats, appointments and reports.
 - Staff: patients, chats, appointments and confirmation calls. No reports.

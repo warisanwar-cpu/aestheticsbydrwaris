@@ -11,7 +11,7 @@ export default async function PipelinePage() {
   await requireUser();
   return (
     <>
-      <PageHeader title="Patient pipeline">
+      <PageHeader title="Client pipeline">
         <Link href="/patients/new?walkIn=1" className="btn-primary"><UserPlus size={16} /> Add walk-in</Link>
       </PageHeader>
       <Pipeline fullPage />

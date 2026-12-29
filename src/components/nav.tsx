@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, CalendarDays, Columns3, LayoutDashboard, MessagesSquare, UserCog, Users } from "lucide-react";
+import { Banknote, BarChart3, CalendarDays, ClipboardList, Columns3, LayoutDashboard, MessagesSquare, UserCog, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { seesReports, type Role } from "@/lib/roles";
@@ -8,18 +8,19 @@ import { seesReports, type Role } from "@/lib/roles";
 const groups = [
   { title: "", items: [{ href: "/", label: "Dashboard", icon: LayoutDashboard, color: "bg-brand-500 text-white" }] },
   {
-    title: "Patients",
+    title: "Clients",
     items: [
       { href: "/inbox", label: "Inbox", icon: MessagesSquare, color: "bg-gold text-ink" },
       { href: "/pipeline", label: "Pipeline", icon: Columns3, color: "bg-teal-600 text-white" },
       { href: "/appointments", label: "Appointments", icon: CalendarDays, color: "bg-sky text-white" },
-      { href: "/patients", label: "Patients", icon: Users, color: "bg-leaf text-white" },
+      { href: "/visits", label: "Visits", icon: ClipboardList, color: "bg-lime-700 text-white" },
+      { href: "/patients", label: "Clients", icon: Users, color: "bg-leaf text-white" },
     ],
   },
 ];
 const reportsGroup = { title: "Insights", items: [{ href: "/reports", label: "Reports", icon: BarChart3, color: "bg-plum text-white" }] };
 // The Google data page (/import) is set up once and left out of the menu on purpose.
-const adminGroup = { title: "Admin", items: [{ href: "/users", label: "Users", icon: UserCog, color: "bg-rose-600 text-white" }] };
+const adminGroup = { title: "Admin", items: [{ href: "/payments", label: "Payments", icon: Banknote, color: "bg-emerald-700 text-white" }, { href: "/users", label: "Users", icon: UserCog, color: "bg-rose-600 text-white" }] };
 
 export function Nav({ role, waiting, onNavigate }: { role: Role; waiting: number; onNavigate: () => void }) {
   const path = usePathname();

@@ -1,10 +1,10 @@
 import { asc } from "drizzle-orm";
-import { UserPlus, Users } from "lucide-react";
+import { ShieldCheck, Stethoscope, UserPlus, UserRound, Users } from "lucide-react";
 import type { Metadata } from "next";
 import { Avatar } from "@/components/avatar";
 import { ActionForm } from "@/components/action-form";
 import { PasswordInput } from "@/components/password-input";
-import { PageHeader, RoleBadge, Section } from "@/components/ui";
+import { PageHeader, RoleBadge, Section, StatTile } from "@/components/ui";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
@@ -16,6 +16,13 @@ export const metadata: Metadata = { title: "Users" };
 const roleList = Object.entries(ROLES) as [Role, (typeof ROLES)[Role]][];
 const roleOptions = roleList.toReversed().map(([role, { label }]) => <option key={role} value={role}>{label}</option>);
 
+const toneOf: Record<Role, string> = { admin: "tone-orange", doctor: "tone-violet", staff: "tone-green" };
+const roleTile = {
+  admin: { icon: ShieldCheck, tone: "orange" },
+  doctor: { icon: Stethoscope, tone: "violet" },
+  staff: { icon: UserRound, tone: "green" },
+} as const;
+
 export default async function UsersPage() {
   const admin = await requireAdmin();
   const rows = await db()
@@ -26,21 +33,30 @@ export default async function UsersPage() {
   return (
     <>
       <PageHeader title="Users" />
-      <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile label="Everyone" value={rows.length} icon={Users} tone="blue" />
+        {roleList.map(([role, { label }]) => (
+          <StatTile key={role} label={label} value={rows.filter((user) => user.role === role).length} {...roleTile[role]} />
+        ))}
+      </div>
+      <div className="grid items-start gap-5 xl:grid-cols-[1fr_21rem]">
         <Section title="Team" icon={Users} tone="blue">
-          <ul className="divide-y divide-line">
+          <ul className="grid gap-3 p-3 sm:p-4 lg:grid-cols-2">
             {rows.map((user) => (
-              <li key={user.id} className="px-4 py-3">
-                <div className="flex flex-wrap items-center gap-3">
-                  <Avatar name={user.name} />
-                  <div className="min-w-0">
-                    <p className="font-medium">
-                      {user.name}
-                      {!user.active && <span className="ml-2 text-xs text-red-700">Blocked</span>}
-                    </p>
+              <li key={user.id} className={`${toneOf[user.role]} tone-soft flex flex-col gap-4 rounded-3xl border border-(--tone)/25 p-4`}>
+                <div className="flex items-start gap-3">
+                  <Avatar name={user.name} size="size-12" />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold break-words">{user.name}{user.id === admin.id && <span className="font-normal text-muted"> (you)</span>}</p>
                     <p className="text-sm break-all text-muted">{user.email}</p>
+                    <p className="mt-2 flex items-center gap-2 text-xs font-medium">
+                      <RoleBadge role={user.role} />
+                      <span aria-hidden className={`size-2 rounded-full ${user.active ? "bg-leaf" : "bg-red-600"}`} />
+                      {user.active ? "Can sign in" : "Blocked"}
+                    </p>
                   </div>
-                  <span className="ml-auto"><RoleBadge role={user.role} /></span>
+                </div>
+                <div className="mt-auto flex flex-wrap items-start gap-2 text-sm">
                   {user.id !== admin.id && (
                     <form action={setUserActive}>
                       <input type="hidden" name="id" value={user.id} />
@@ -48,23 +64,23 @@ export default async function UsersPage() {
                       <button className="btn btn-sm">{user.active ? "Block" : "Unblock"}</button>
                     </form>
                   )}
-                </div>
                 {user.id !== admin.id && (
-                  <details className="mt-2 text-sm">
-                    <summary className="text-muted">Change role</summary>
-                    <form action={setUserRole} className="mt-2 flex flex-wrap items-center gap-2">
+                  <details className="open:basis-full">
+                    <summary className="btn btn-sm">Change role</summary>
+                    <form action={setUserRole} className="mt-3 flex flex-wrap items-center gap-2">
                       <input type="hidden" name="id" value={user.id} />
                       <select key={user.role} className="input w-auto" name="role" defaultValue={user.role} aria-label={`Role of ${user.name}`}>{roleOptions}</select>
                       <button className="btn">Save role</button>
                     </form>
                   </details>
                 )}
-                <details className="mt-2 text-sm">
-                  <summary className="cursor-pointer text-muted">Change password</summary>
-                  <ActionForm action={resetPassword.bind(null, user.id)} submit="Save" className="mt-2 flex flex-wrap items-center gap-2">
+                <details className="open:basis-full">
+                  <summary className="btn btn-sm">Change password</summary>
+                  <ActionForm action={resetPassword.bind(null, user.id)} submit="Save" className="mt-3 flex flex-wrap items-center gap-2">
                     <PasswordInput autoComplete="new-password" minLength={8} placeholder="New password" aria-label={`New password for ${user.name}`} />
                   </ActionForm>
                 </details>
+                </div>
               </li>
             ))}
           </ul>

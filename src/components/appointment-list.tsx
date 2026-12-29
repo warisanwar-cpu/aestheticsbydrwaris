@@ -2,11 +2,12 @@ import { Phone } from "lucide-react";
 import Link from "next/link";
 import { recordCall, setAppointmentStatus } from "@/app/(app)/actions";
 import type { Appointment, AppointmentStatus } from "@/db/schema";
+import { pkr } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { formatDate, formatDateTime, formatTime } from "@/lib/time";
-import { CallBadge, Empty, StatusBadge } from "./ui";
+import { CallBadge, Empty, StatusBadge, TravelBadge } from "./ui";
 
-export type AppointmentRow = Appointment & { phone: string | null; caller: string | null };
+export type AppointmentRow = Appointment & { phone: string | null; city: string | null; caller: string | null; marker: string | null; paid: number };
 
 export function StatusButton({ id, status, label }: { id: number; status: AppointmentStatus; label: string }) {
   return (
@@ -28,9 +29,9 @@ export function CallButton({ id, result, label }: { id: number; result: "confirm
   );
 }
 
-/** What staff recorded: "Hair PRP · Dr. Waris Anwar · PKR 15,000". */
+/** What staff recorded: "Hair PRP · Dr. Waris Anwar · PKR 15,000 paid". */
 const done = (row: AppointmentRow) =>
-  [row.treatmentDone, row.doctor, row.amount !== null && `PKR ${row.amount.toLocaleString("en")}`].filter(Boolean).join(" · ");
+  [row.treatmentDone, row.doctor, row.paid > 0 && `${pkr(row.paid)} paid`].filter(Boolean).join(" · ");
 
 export function AppointmentList({
   rows,
@@ -68,6 +69,7 @@ export function AppointmentList({
             <p className="text-sm text-muted">
               {formatPhone(row.phone)}
               {row.treatment && ` · ${row.treatment}`}
+              {row.sessionNo && ` · Session ${row.sessionNo}`}
               {row.walkIn && " · Walk-in"}
             </p>
             {row.notes && <p className="mt-0.5 text-sm break-words text-muted">{row.notes}</p>}
@@ -80,6 +82,7 @@ export function AppointmentList({
           <div className="flex flex-wrap gap-1.5">
             {!calling && <StatusBadge status={row.status} />}
             <CallBadge visit={row} />
+            <TravelBadge city={row.city} />
           </div>
           <div className="flex flex-wrap gap-1.5">
             <Link href={`/appointments/${row.id}`} className="btn btn-sm">Details</Link>

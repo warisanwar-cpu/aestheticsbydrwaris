@@ -1,17 +1,19 @@
 import { and, count, desc, eq, ilike, isNotNull, or, sql } from "drizzle-orm";
-import { Clock, MessagesSquare, Zap } from "lucide-react";
+import { ArrowDownUp, Clock, MessagesSquare, Zap } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { ChatThread } from "@/components/chat-thread";
+import { InquiryBadge, InquiryFilters } from "@/components/inquiry";
 import { InsightCard } from "@/components/insight-card";
-import { Empty, PageHeader, StageBadge, stageTone, Tabs } from "@/components/ui";
+import { Empty, KindBadge, PageHeader, StageBadge, stageTone, Tabs } from "@/components/ui";
 import { db } from "@/db";
-import { patients } from "@/db/schema";
+import { insights, patients } from "@/db/schema";
+import type { Inquiry, Interest } from "@/lib/ai-labels";
 import { requireUser } from "@/lib/auth";
 import { formatPhone } from "@/lib/phone";
-import { listMessages } from "@/lib/queries";
-import { clinicDay, dayRange, formatDate, formatTime } from "@/lib/time";
+import { chatTimes, inquiryFilter, kind, listMessages } from "@/lib/queries";
+import { clinicDay, dayRange, formatDateTime, formatTime, shortDate } from "@/lib/time";
 import { markFollowedUp } from "../actions";
 
 export const metadata: Metadata = { title: "Inbox" };
@@ -22,6 +24,8 @@ export default async function InboxPage({ searchParams }: PageProps<"/inbox">) {
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.trim() : "";
   const waiting = params.filter === "waiting";
+  const inquiry = inquiryFilter(params);
+  const hotFirst = params.sort === "hot";
   const chatId = /^\d{1,9}$/.test(String(params.chat)) ? Number(params.chat) : null;
 
   const today = clinicDay();
@@ -29,20 +33,25 @@ export default async function InboxPage({ searchParams }: PageProps<"/inbox">) {
   const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
   // "patients.id" is written out: Drizzle would shorten it to "id" here, which
   // Postgres reads as the message's own id.
-  const [chats, [active], thread, [totals]] = await Promise.all([
+  const [chats, [active], thread, times, [totals]] = await Promise.all([
     db()
       .select({
         id: patients.id,
         name: patients.name,
         phone: patients.phone,
         stage: patients.stage,
+        kind,
         needsFollowUp: patients.needsFollowUp,
+        treatments: insights.treatments,
+        interest: insights.interest,
         lastMessageAt: patients.lastMessageAt,
         preview: sql<string | null>`(select left(m.body, 90) from messages m where m.patient_id = patients.id order by m.sent_at desc, m.id desc limit 1)`,
       })
       .from(patients)
+      .leftJoin(insights, eq(insights.patientId, patients.id))
       .where(
         and(
+          inquiry.where,
           isNotNull(patients.lastMessageAt),
           waiting ? eq(patients.needsFollowUp, true) : undefined,
           q
@@ -54,10 +63,11 @@ export default async function InboxPage({ searchParams }: PageProps<"/inbox">) {
             : undefined,
         ),
       )
-      .orderBy(desc(patients.lastMessageAt))
+      .orderBy(...(hotFirst ? [sql`array_position(array['hot', 'warm', 'cold'], ${insights.interest}) nulls last`] : []), desc(patients.lastMessageAt))
       .limit(CHAT_LIMIT),
     chatId ? db().select().from(patients).where(eq(patients.id, chatId)) : [],
     chatId ? listMessages(chatId) : [],
+    chatId ? chatTimes(chatId) : null,
     db()
       .select({
         all: count(patients.lastMessageAt),
@@ -67,10 +77,15 @@ export default async function InboxPage({ searchParams }: PageProps<"/inbox">) {
       .from(patients),
   ]);
 
-  const link = (next: { chat?: number; waiting?: boolean }) => {
+  const link = (next: { chat?: number; waiting?: boolean; type?: Inquiry | ""; interest?: Interest | ""; hotFirst?: boolean }) => {
     const search = new URLSearchParams();
     if (next.waiting ?? waiting) search.set("filter", "waiting");
     if (q) search.set("q", q);
+    const type = next.type ?? inquiry.type;
+    if (type) search.set("type", type);
+    const interest = next.interest ?? inquiry.interest;
+    if (interest) search.set("interest", interest);
+    if (next.hotFirst ?? hotFirst) search.set("sort", "hot");
     if (next.chat) search.set("chat", String(next.chat));
     return `/inbox${search.size ? `?${search}` : ""}`;
   };
@@ -90,10 +105,17 @@ export default async function InboxPage({ searchParams }: PageProps<"/inbox">) {
           ]}
         />
       </PageHeader>
+      <div className="flex flex-wrap items-start justify-between gap-x-4">
+        <InquiryFilters type={inquiry.type} interest={inquiry.interest} link={link} />
+        <Link href={link({ hotFirst: !hotFirst })} className="btn btn-sm mb-4"><ArrowDownUp size={14} /> {hotFirst ? "Sorted: hot leads first" : "Sorted: newest first"}</Link>
+      </div>
 
-      <div className="card grid animate-reveal overflow-hidden md:h-[calc(100dvh-12.5rem)] md:grid-cols-[22rem_1fr]">
+      <div className="card grid animate-reveal overflow-hidden md:h-[max(28rem,calc(100dvh-15.5rem))] md:grid-cols-[19rem_1fr]">
         <div className={`min-h-0 flex-col border-line md:flex md:border-r ${active ? "hidden" : "flex"}`}>
           <form className="tone-orange tone-solid flex gap-2 p-3">
+            {inquiry.type && <input type="hidden" name="type" value={inquiry.type} />}
+            {inquiry.interest && <input type="hidden" name="interest" value={inquiry.interest} />}
+            {hotFirst && <input type="hidden" name="sort" value="hot" />}
             {waiting && <input type="hidden" name="filter" value="waiting" />}
             <input key={q} className="input" type="search" name="q" defaultValue={q} placeholder="Search name, phone or message" aria-label="Search chats" />
             <button className="btn">Search</button>
@@ -113,13 +135,14 @@ export default async function InboxPage({ searchParams }: PageProps<"/inbox">) {
                     <span className="truncate font-semibold">{chat.name ?? formatPhone(chat.phone)}</span>
                     {chat.lastMessageAt && (
                       <span className="shrink-0 text-xs text-muted">
-                        {clinicDay(chat.lastMessageAt) === today ? formatTime(chat.lastMessageAt) : formatDate(chat.lastMessageAt)}
+                        {clinicDay(chat.lastMessageAt) === today ? "Today" : shortDate(chat.lastMessageAt)}, {formatTime(chat.lastMessageAt)}
                       </span>
                     )}
                   </span>
                   <span className="mt-0.5 block truncate text-sm text-muted">{chat.preview}</span>
                   <span className="mt-1.5 flex flex-wrap gap-1.5">
-                    <StageBadge stage={chat.stage} />
+                    <KindBadge kind={chat.kind} />
+                    <InquiryBadge treatments={chat.treatments} interest={chat.interest} />
                     {chat.needsFollowUp && <span className="rounded-full bg-gold px-2.5 py-0.5 text-xs font-medium text-ink">Waiting for reply</span>}
                   </span>
                   </span>
@@ -129,10 +152,10 @@ export default async function InboxPage({ searchParams }: PageProps<"/inbox">) {
           </ul>
         </div>
 
-        <div className={`min-h-0 min-w-0 flex-col md:flex ${active ? "flex" : "hidden"}`}>
+        <div className={`min-h-0 min-w-0 flex-col ${active ? "flex xl:grid xl:grid-cols-[minmax(0,1fr)_18rem] xl:grid-rows-[auto_auto_minmax(0,1fr)]" : "hidden md:flex"}`}>
           {active ? (
             <>
-              <div className={`flex flex-wrap items-center gap-3 border-b border-line tone-solid px-4 py-3 ${stageTone[active.stage]}`}>
+              <div className={`flex flex-wrap items-center gap-3 border-b border-line tone-solid xl:col-span-2 px-4 py-3 ${stageTone[active.stage]}`}>
                 <Link href={link({})} className="btn md:hidden">Back</Link>
                 <Avatar name={active.name} seed={active.phone} />
                 <div className="min-w-0 flex-1">
@@ -146,9 +169,16 @@ export default async function InboxPage({ searchParams }: PageProps<"/inbox">) {
                     <button className="btn">Mark as replied</button>
                   </form>
                 )}
-                <Link href={`/patients/${active.id}`} className="btn">Patient page</Link>
+                <Link href={`/patients/${active.id}`} className="btn">Client page</Link>
               </div>
-              <InsightCard patientId={active.id} />
+              {times?.first && (
+                <p className="flex flex-wrap gap-x-4 gap-y-0.5 border-b border-line bg-white px-4 py-2 text-xs text-muted xl:col-span-2">
+                  <span>First chat: <strong className="text-ink">{formatDateTime(times.first)}</strong></span>
+                  {times.lastClient && <span>Client last wrote: <strong className="text-ink">{formatDateTime(times.lastClient)}</strong></span>}
+                  {times.lastAssistant && <span>AI last replied: <strong className="text-ink">{formatDateTime(times.lastAssistant)}</strong></span>}
+                </p>
+              )}
+              <InsightCard patientId={active.id} className="max-h-56 overflow-y-auto border-b border-line xl:order-last xl:max-h-none xl:border-b-0 xl:border-l" />
               <ChatThread messages={thread} className="max-h-[70dvh] min-h-0 flex-1 md:max-h-none" />
             </>
           ) : (

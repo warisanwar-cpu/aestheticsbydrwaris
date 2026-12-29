@@ -1,3 +1,5 @@
+import { fromAway } from "@/lib/clinic";
+import type { Kind } from "@/lib/queries";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -68,12 +70,22 @@ const roleTones: Record<Role, string> = {
 };
 export const RoleBadge = ({ role }: { role: Role }) => <Badge tone={roleTones[role]}>{ROLES[role].label}</Badge>;
 
+export const kinds: Record<Kind, { label: string; plural: string; tone: string }> = {
+  inquiry: { label: "Inquiry", plural: "Inquiries", tone: "bg-blue-100 text-blue-900" },
+  client: { label: "Client", plural: "Clients", tone: "bg-gold text-ink" },
+  patient: { label: "Patient", plural: "Patients", tone: "bg-green-700 text-white" },
+};
+export const KindBadge = ({ kind }: { kind: Kind }) => <Badge tone={kinds[kind].tone}>{kinds[kind].label}</Badge>;
+
 const interestTones: Record<Interest, string> = {
   hot: "bg-brand-600 text-white",
   warm: "bg-gold text-ink",
   cold: "bg-blue-100 text-blue-800",
 };
 export const InterestBadge = ({ interest }: { interest: Interest }) => <Badge tone={interestTones[interest]}>{INTERESTS[interest]} lead</Badge>;
+
+/** Every visit is in Lahore, so staff should know who has to travel. */
+export const TravelBadge = ({ city }: { city: string | null }) => (fromAway(city) ? <Badge tone="bg-violet-100 text-violet-900">From {city}</Badge> : null);
 
 /** Where a coming booking stands with the confirmation call. */
 export function CallBadge({ visit }: { visit: Pick<Appointment, "status" | "startsAt" | "callResult"> }) {
@@ -130,7 +142,7 @@ export function StatTile({ label, value, icon: Icon, tone, href }: { label: stri
         <span className="text-sm font-medium">{label}</span>
         <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/25"><Icon size={19} /></span>
       </span>
-      <span className="mt-2 block text-4xl font-bold tracking-tight">{value}</span>
+      <span className={`mt-2 block font-bold tracking-tight ${String(value).length > 7 ? "text-xl leading-10 sm:text-2xl sm:leading-10" : "text-4xl"}`}>{value}</span>
     </>
   );
   const shape = `tone-tile block animate-reveal rounded-3xl p-4 sm:p-5 ${toneClass[tone]}`;

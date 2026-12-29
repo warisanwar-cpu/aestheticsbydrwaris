@@ -1,68 +1,89 @@
-import { desc, eq } from "drizzle-orm";
-import { CalendarDays, IdCard, MessagesSquare, NotebookPen } from "lucide-react";
+import { Banknote, CalendarDays, History as HistoryIcon, IdCard, MessagesSquare, NotebookPen, Printer, Syringe, Wallet } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Avatar } from "@/components/avatar";
 import { ActionForm } from "@/components/action-form";
 import { AppointmentList } from "@/components/appointment-list";
+import { PaymentsSection, ProceduresSection } from "@/components/care";
 import { ChatThread } from "@/components/chat-thread";
+import { History } from "@/components/history";
+import { InquiryBadge } from "@/components/inquiry";
 import { InsightCard } from "@/components/insight-card";
 import { PatientFields } from "@/components/patient-fields";
-import { PageHeader, Section, sourceLabels, StageBadge } from "@/components/ui";
-import { db } from "@/db";
-import { appointments, notes, patients, users } from "@/db/schema";
+import { KindBadge, Section, sourceLabels, StageBadge, StatTile, TravelBadge } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
+import { pkr } from "@/lib/money";
+import { loadPatientFile } from "@/lib/patient-file";
 import { formatPhone } from "@/lib/phone";
-import { listAppointments, listMessages } from "@/lib/queries";
 import { formatDateTime } from "@/lib/time";
+import { listMessages } from "@/lib/queries";
 import { addAppointment, addNote, markArrived, markFollowedUp, toggleClosed, updatePatient } from "../../actions";
 
-export const metadata: Metadata = { title: "Patient" };
+export const metadata: Metadata = { title: "Client" };
 
 export default async function PatientPage({ params }: PageProps<"/patients/[id]">) {
-  await requireUser();
+  const user = await requireUser();
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id < 1 || id > 2_147_483_647) notFound();
-  const [patient] = await db().select().from(patients).where(eq(patients.id, id));
-  if (!patient) notFound();
-
-  const [visits, noteRows, chat] = await Promise.all([
-    listAppointments(eq(appointments.patientId, id), "desc"),
-    db()
-      .select({ id: notes.id, body: notes.body, createdAt: notes.createdAt, author: users.name })
-      .from(notes)
-      .leftJoin(users, eq(users.id, notes.authorId))
-      .where(eq(notes.patientId, id))
-      .orderBy(desc(notes.createdAt)),
-    listMessages(id),
-  ]);
+  const [file, chat] = await Promise.all([loadPatientFile(id), listMessages(id)]);
+  if (!file) notFound();
+  const { patient, visits, care, came } = file;
+  const plans = care.procedures.filter((plan) => plan.status === "active");
+  const sessions = visits.filter((visit) => visit.procedureId && visit.status !== "cancelled");
+  const when = (date: Date | null | undefined) => (date ? formatDateTime(date) : "-");
+  const times = [
+    ["First contact", `${when(file.chatted.first ?? patient.createdAt)} (${sourceLabels[patient.source]})`],
+    ["Client last wrote", when(file.chatted.lastClient)],
+    ["AI last replied", when(file.chatted.lastAssistant)],
+    ["Next appointment", when(file.upcoming[0]?.startsAt)],
+  ];
   const closed = patient.stage === "closed";
 
   return (
     <>
-      <PageHeader title={patient.name ?? "No name yet"}>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-muted">{sourceLabels[patient.source]}</span>
-          <StageBadge stage={patient.stage} />
-          {patient.stage !== "arrived" && (
-            <form action={markArrived}>
+      <section className="dark-panel relative mb-5 animate-reveal overflow-hidden rounded-3xl p-5 sm:p-7">
+        <div aria-hidden className="absolute -top-24 -right-16 size-72 rounded-full bg-[radial-gradient(circle,rgb(239_88_36/0.55),transparent_65%)]" />
+        <div className="relative flex flex-wrap items-center gap-4 sm:gap-5">
+          <Avatar name={patient.name} seed={patient.phone} size="size-16 text-xl! ring-4 ring-white/20 sm:size-20 sm:text-2xl!" />
+          <div className="min-w-0 flex-1 basis-56">
+            <h1 className="text-2xl font-bold tracking-tight break-words sm:text-3xl">{patient.name ?? "No name yet"}</h1>
+            <p className="mt-0.5 text-white/85 tabular-nums">{[formatPhone(patient.phone), patient.gender, patient.age && `${patient.age} years`, patient.city].filter(Boolean).join(" · ")}</p>
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              <KindBadge kind={file.kind} />
+              <StageBadge stage={patient.stage} />
+              <TravelBadge city={patient.city} />
+              <InquiryBadge treatments={file.insight?.treatments ?? null} interest={file.insight?.interest} />
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2 text-ink">
+            {patient.stage !== "arrived" && (
+              <form action={markArrived}>
+                <input type="hidden" name="id" value={id} />
+                <button className="btn-primary">Client is here</button>
+              </form>
+            )}
+            <Link className="btn" href={`/patients/${id}/print`}><Printer size={16} /> PDF or CSV</Link>
+            <form action={toggleClosed}>
               <input type="hidden" name="id" value={id} />
-              <button className="btn">Patient is here</button>
+              <input type="hidden" name="closed" value={String(!closed)} />
+              <button className="btn">{closed ? "Reopen" : "Not interested"}</button>
             </form>
-          )}
-          {patient.phone && (
-            <a className="btn" href={`https://wa.me/${patient.phone}`} target="_blank" rel="noreferrer">Open WhatsApp</a>
-          )}
-          <form action={toggleClosed}>
-            <input type="hidden" name="id" value={id} />
-            <input type="hidden" name="closed" value={String(!closed)} />
-            <button className="btn">{closed ? "Reopen" : "Not interested"}</button>
-          </form>
+          </div>
         </div>
-      </PageHeader>
+        <dl className="relative mt-5 grid grid-cols-1 gap-3 border-t border-white/15 pt-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
+          {times.map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-xs text-white/70">{label}</dt>
+              <dd className="font-semibold">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
 
       {patient.needsFollowUp && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-brand-500 bg-brand-50 px-4 py-3 text-sm">
-          <p>This patient is waiting for a reply from your team on {formatPhone(patient.phone)}.</p>
+          <p>This client is waiting for a reply from your team on {formatPhone(patient.phone)}.</p>
           <form action={markFollowedUp}>
             <input type="hidden" name="id" value={id} />
             <button className="btn-primary">Mark as done</button>
@@ -70,8 +91,15 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
         </div>
       )}
 
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile label="Visits" value={came.length} icon={CalendarDays} tone="green" />
+        <StatTile label="Sessions done" value={`${sessions.filter((visit) => visit.status === "visited").length} of ${sessions.length}`} icon={Syringe} tone="violet" />
+        <StatTile label="Total paid" value={pkr(care.received)} icon={Banknote} tone="blue" />
+        <StatTile label="Balance due" value={pkr(care.due)} icon={Wallet} tone={care.due ? "orange" : "grey"} />
+      </div>
+
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <Section title="Details" icon={IdCard} tone="gold">
             <div className="p-4">
               <ActionForm action={updatePatient.bind(null, id)} submit="Save details" keep>
@@ -80,8 +108,10 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
             </div>
           </Section>
 
+          <ProceduresSection patientId={id} care={care} visits={visits} hasVisited={came.length > 0} />
+
           <Section title="Appointments" icon={CalendarDays} tone="blue">
-            <AppointmentList rows={visits} showDate empty="No appointments yet." />
+            <AppointmentList rows={visits.toReversed()} showDate empty="No appointments yet." />
             <div id="book" className="scroll-mt-4 border-t border-line p-4">
               <ActionForm action={addAppointment.bind(null, id)} submit="Add appointment">
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -94,6 +124,15 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
                     <input className="input" id="visitTreatment" name="treatment" placeholder={patient.treatment ?? ""} />
                   </div>
                 </div>
+                {plans.length > 0 && (
+                  <div>
+                    <label className="label" htmlFor="visitProcedure">Extra session of a procedure</label>
+                    <select className="input" id="visitProcedure" name="procedureId">
+                      <option value="">No</option>
+                      {plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name}</option>)}
+                    </select>
+                  </div>
+                )}
                 <label className="flex items-center gap-2 text-sm font-medium">
                   <input type="checkbox" name="visited" className="size-4 accent-brand-600" />
                   This visit already happened
@@ -105,27 +144,26 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
             </div>
           </Section>
 
-          <Section title="Notes" icon={NotebookPen} tone="green">
-            <div className="p-4">
-              <ActionForm action={addNote.bind(null, id)} submit="Save note">
-                <textarea className="input" name="body" rows={3} aria-label="New note" placeholder="Write a note about this patient" required />
-              </ActionForm>
-            </div>
-            <ul className="divide-y divide-line">
-              {noteRows.map((note) => (
-                <li key={note.id} className="px-4 py-3 text-sm">
-                  <p className="break-words whitespace-pre-wrap">{note.body}</p>
-                  <p className="mt-1 text-xs text-muted">{note.author ?? "Removed user"} · {formatDateTime(note.createdAt)}</p>
-                </li>
-              ))}
-            </ul>
-          </Section>
+          <PaymentsSection patientId={id} care={care} isAdmin={user.role === "admin"} />
         </div>
 
-        <Section title="WhatsApp chat" icon={MessagesSquare}>
-          <InsightCard patientId={id} />
-          <ChatThread messages={chat} className="max-h-[44rem]" />
-        </Section>
+        <div className="min-w-0 space-y-6">
+          <Section title="Full history" icon={HistoryIcon} tone="green">
+            <History events={file.history} />
+          </Section>
+          <Section title="Notes" icon={NotebookPen} tone="grey">
+            <div className="p-4">
+              <ActionForm action={addNote.bind(null, id)} submit="Save note">
+                <textarea className="input" name="body" rows={3} aria-label="New note" placeholder="Write a note about this client" required />
+              </ActionForm>
+              <p className="mt-3 text-sm text-muted">Saved notes appear in the full history.</p>
+            </div>
+          </Section>
+          <Section title="WhatsApp chat" icon={MessagesSquare}>
+            <InsightCard patientId={id} className="border-b border-line" />
+            <ChatThread messages={chat} className="max-h-[44rem]" />
+          </Section>
+        </div>
       </div>
     </>
   );

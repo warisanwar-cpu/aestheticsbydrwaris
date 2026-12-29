@@ -1,3 +1,14 @@
+/** Writes CSV that Excel opens correctly, also with Urdu text. */
+export function toCsv(rows: (string | number | null | undefined)[][]): string {
+  const cell = (value: string | number | null | undefined) => {
+    let text = String(value ?? "");
+    // Patients type some of this text: stop a spreadsheet from running it as a formula.
+    if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+    return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  };
+  return `\uFEFF${rows.map((row) => row.map(cell).join(",")).join("\r\n")}\r\n`;
+}
+
 /** Parses CSV text, including quoted fields with commas and line breaks. */
 export function parseCsv(input: string): string[][] {
   const text = input.replace(/^\uFEFF/, "");

@@ -1,7 +1,7 @@
 import { Bot } from "lucide-react";
 import { Fragment } from "react";
 import type { messages } from "@/db/schema";
-import { clinicDay, formatDate, formatTime } from "@/lib/time";
+import { clinicDay, formatDate, formatDateTime } from "@/lib/time";
 import { Empty } from "./ui";
 
 /** Expects newest first; column-reverse opens the chat at the latest message. */
@@ -30,12 +30,12 @@ export function ChatThread({
               {message.driveFileId && (
                 <a href={`/api/images/${message.id}`} target="_blank" rel="noreferrer">
                   {/* eslint-disable-next-line @next/next/no-img-element -- private photo, must not go through the image optimizer */}
-                  <img src={`/api/images/${message.id}`} alt="Photo sent by the patient" loading="lazy" className="mb-1 h-52 max-w-full rounded-xl object-contain" />
+                  <img src={`/api/images/${message.id}`} alt="Photo sent by the client" loading="lazy" className="mb-1 h-52 max-w-full rounded-xl object-contain" />
                 </a>
               )}
               <p className="break-words whitespace-pre-wrap">{message.body}</p>
               <p className={`mt-1 flex items-center gap-1 text-xs ${incoming ? "text-muted" : "text-white/85"}`}>
-                {incoming ? "Patient" : <><Bot size={13} aria-hidden /> AI assistant</>} · {formatTime(message.sentAt)}
+                {incoming ? "Client" : <><Bot size={13} aria-hidden /> AI assistant</>} · {formatDateTime(message.sentAt)}
               </p>
             </li>
             {firstOfDay && (

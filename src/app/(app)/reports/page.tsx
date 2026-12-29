@@ -1,4 +1,4 @@
-import { CalendarCheck, CalendarX, CircleHelp, Clock, Flame, LineChart, MapPin, MessagesSquare, Route, Sparkles, Thermometer, UserPlus, Users } from "lucide-react";
+import { Banknote, CalendarCheck, CalendarX, CircleHelp, Clock, Flame, LineChart, MapPin, MessagesSquare, Route, Sparkles, Thermometer, UserPlus, Users, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Bars, BusyHours } from "@/components/charts";
@@ -7,8 +7,9 @@ import { TrendChart } from "@/components/trend-chart";
 import { Empty, PageHeader, Section, sourceLabels, StatTile, statusLabels, Tabs } from "@/components/ui";
 import { INTERESTS, TOPICS } from "@/lib/ai-labels";
 import { requireReports } from "@/lib/auth";
+import { pkr } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
-import { loadReport, type Count } from "@/lib/reports";
+import { loadMoney, loadReport, type Count } from "@/lib/reports";
 
 export const metadata: Metadata = { title: "Reports" };
 
@@ -28,14 +29,15 @@ const sum = (counts: Count[]) => counts.reduce((total, row) => total + row.n, 0)
 const percent = (part: number, whole: number) => (whole ? `${Math.round((part / whole) * 100)}%` : "-");
 
 export default async function ReportsPage({ searchParams }: PageProps<"/reports">) {
-  await requireReports();
+  const user = await requireReports();
   const { days } = await searchParams;
   const range = RANGES.find((option) => String(option.days) === days) ?? RANGES[1];
   const report = await loadReport(range.days);
+  const money = user.role === "admin" ? await loadMoney(range.days) : null;
   const { totals } = report;
   const outcome = (key: string) => report.outcomes.find((row) => row.key === key)?.n ?? 0;
   const analysed = sum(report.interest);
-  const noAnalysis = "Shown once Gemini has read some chats.";
+  const noAnalysis = "Shown once some chats have been sorted.";
 
   const bookedTotal = sum(report.bookedTreatments);
   const profile = (kind: "gender" | "age" | "city") => {
@@ -47,9 +49,9 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   };
 
   const stats = [
-    { label: "Patients who messaged", value: totals.chats.toLocaleString("en"), icon: MessagesSquare, tone: "orange" },
-    { label: "New patients", value: totals.new_patients.toLocaleString("en"), icon: UserPlus, tone: "blue" },
-    { label: "New patients who booked", value: percent(totals.booked, totals.new_patients), icon: CalendarCheck, tone: "green" },
+    { label: "Clients who messaged", value: totals.chats.toLocaleString("en"), icon: MessagesSquare, tone: "orange" },
+    { label: "New clients", value: totals.new_patients.toLocaleString("en"), icon: UserPlus, tone: "blue" },
+    { label: "New clients who booked", value: percent(totals.booked, totals.new_patients), icon: CalendarCheck, tone: "green" },
     { label: "No-show rate", value: percent(outcome("no_show"), outcome("no_show") + outcome("visited")), icon: CalendarX, tone: "gold" },
   ] as const;
 
@@ -67,7 +69,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
 
       {report.pending > 0 && (
         <p className="mb-6 text-sm text-muted">
-          Gemini still has {report.pending.toLocaleString("en")} {report.pending === 1 ? "chat" : "chats"} to read. The AI charts update as it goes.
+          {report.pending.toLocaleString("en")} {report.pending === 1 ? "client" : "clients"} still being sorted. The charts update by themselves.
         </p>
       )}
 
@@ -81,8 +83,27 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           </Section>
         </div>
 
+        {money && (
+          <>
+            <Section title={`Payments received: ${pkr(money.received)}`} icon={Banknote} tone="green">
+              <Bars items={money.byProcedure.slice(0, 10).map((row) => ({ label: row.key, n: row.n }))} total={money.received} unit="PKR received" empty="No payments in this period." />
+            </Section>
+            <Section title={`Balance due: ${pkr(money.due)}`} icon={Wallet} aside={<span className="text-sm text-muted">All time</span>}>
+              {money.dues.length === 0 && <Empty>Nobody owes anything.</Empty>}
+              <ul className="divide-y divide-line">
+                {money.dues.map((row) => (
+                  <li key={row.id} className="flex justify-between gap-3 px-4 py-2.5 text-sm">
+                    <Link href={`/patients/${row.id}`} className="font-medium hover:text-brand-600 hover:underline">{row.name ?? formatPhone(row.phone)}</Link>
+                    <strong className="tabular-nums">{pkr(row.due)}</strong>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          </>
+        )}
+
         <div className="min-w-0 lg:col-span-2">
-          <Section title={`Interested but not booked (${report.hotLeads[0]?.total ?? 0})`} icon={Flame} tone="gold" aside={<span className="text-sm text-muted">Found by Gemini</span>}>
+          <Section title={`Interested but not booked (${report.hotLeads[0]?.total ?? 0})`} icon={Flame} tone="gold">
             {report.hotLeads.length === 0 && <Empty>No hot leads without a booking.</Empty>}
             <ul className="divide-y divide-line">
               {report.hotLeads.map((lead) => (
@@ -96,26 +117,26 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           </Section>
         </div>
 
-        <Section title="From message to visit (new patients)" icon={Route} tone="blue">
+        <Section title="From message to visit (new clients)" icon={Route} tone="blue">
           <Bars
             items={[
-              { label: "New patients", n: totals.new_patients },
+              { label: "New clients", n: totals.new_patients },
               { label: "Booked", n: totals.booked },
               { label: "Came to the clinic", n: totals.visited },
             ]}
             total={totals.new_patients}
-            unit="new patients"
-            empty="No new patients in this period."
+            unit="new clients"
+            empty="No new clients in this period."
           />
         </Section>
-        <Section title="Interest level (Gemini)" icon={Thermometer}>
-          <Bars items={inOrder(INTERESTS, report.interest)} total={analysed} unit="chats" empty={noAnalysis} />
+        <Section title="Interest level" icon={Thermometer}>
+          <Bars items={inOrder(INTERESTS, report.interest)} total={analysed} unit="clients" empty={noAnalysis} />
         </Section>
-        <Section title="Treatments patients ask about (Gemini)" icon={Sparkles}>
-          <Bars items={report.treatments.map((row) => ({ label: row.key, n: row.n }))} total={analysed} unit="chats" empty={noAnalysis} />
+        <Section title="Treatments clients ask about" icon={Sparkles}>
+          <Bars items={report.treatments.map((row) => ({ label: row.key, n: row.n }))} total={analysed} unit="clients" empty={noAnalysis} />
         </Section>
-        <Section title="What patients ask (Gemini)" icon={CircleHelp} tone="violet">
-          <Bars items={report.topics.map((row) => ({ label: TOPICS[row.key as keyof typeof TOPICS] ?? row.key, n: row.n }))} total={analysed} unit="chats" empty={noAnalysis} />
+        <Section title="What clients ask" icon={CircleHelp} tone="violet">
+          <Bars items={report.topics.map((row) => ({ label: TOPICS[row.key as keyof typeof TOPICS] ?? row.key, n: row.n }))} total={analysed} unit="clients" empty={noAnalysis} />
         </Section>
         <div className="min-w-0 lg:col-span-2">
           <Section title={`Appointments per ${report.wide}: who came`} icon={CalendarCheck} tone="green">
@@ -127,31 +148,31 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
             />
           </Section>
         </div>
-        <Section title="Treatments of patients who booked (Gemini)" icon={Sparkles} tone="green">
+        <Section title="Treatments of clients who booked" icon={Sparkles} tone="green">
           <Bars items={report.bookedTreatments.map((row) => ({ label: row.key, n: row.n }))} total={bookedTotal} unit="mentions" empty={noAnalysis} />
         </Section>
         <Section title="Appointment results" icon={CalendarCheck} tone="green">
           <Bars items={inOrder(statusLabels, report.outcomes)} total={sum(report.outcomes)} unit="appointments" empty="No appointments in this period." />
         </Section>
-        <Section title="Patients by gender" icon={Users} tone="violet">
-          <Bars {...profile("gender")} unit="patients with a known gender" empty="No gender recorded yet." />
+        <Section title="Clients by gender" icon={Users} tone="violet">
+          <Bars {...profile("gender")} unit="clients with a known gender" empty="No gender recorded yet." />
         </Section>
-        <Section title="Patients by age" icon={Users} tone="violet">
-          <Bars {...profile("age")} unit="patients with a known age" empty="No age recorded yet." />
+        <Section title="Clients by age" icon={Users} tone="violet">
+          <Bars {...profile("age")} unit="clients with a known age" empty="No age recorded yet." />
         </Section>
-        <Section title="Patients by city" icon={MapPin} tone="violet">
-          <Bars {...profile("city")} unit="patients with a known city" empty="No city recorded yet." />
+        <Section title="Clients by city" icon={MapPin} tone="violet">
+          <Bars {...profile("city")} unit="clients with a known city" empty="No city recorded yet." />
         </Section>
-        <Section title="Where new patients come from" icon={MapPin} tone="blue">
-          <Bars items={report.sources.map((row) => ({ label: sourceLabels[row.key as keyof typeof sourceLabels], n: row.n }))} total={totals.new_patients} unit="new patients" empty="No new patients in this period." />
+        <Section title="Where new clients come from" icon={MapPin} tone="blue">
+          <Bars items={report.sources.map((row) => ({ label: sourceLabels[row.key as keyof typeof sourceLabels], n: row.n }))} total={totals.new_patients} unit="new clients" empty="No new clients in this period." />
         </Section>
         <div className="min-w-0 lg:col-span-2">
-          <Section title="When patients visit (Pakistan time)" icon={Clock} tone="green">
+          <Section title="When people visit (Pakistan time)" icon={Clock} tone="green">
             <BusyHours cells={report.visitHours} unit="appointments" />
           </Section>
         </div>
         <div className="min-w-0 lg:col-span-2">
-          <Section title="When patients message (Pakistan time)" icon={Clock}>
+          <Section title="When clients message (Pakistan time)" icon={Clock}>
             <BusyHours cells={report.hours} unit="messages" />
           </Section>
         </div>

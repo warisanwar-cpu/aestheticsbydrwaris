@@ -1,6 +1,7 @@
 import "server-only";
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
+import { INQUIRIES, inquiryOf, type Inquiry } from "./ai-labels";
 import { clinicDay, dayRange, shiftDay } from "./time";
 
 async function rows<T>(query: SQL): Promise<T[]> {
@@ -42,14 +43,18 @@ function loadTrend(from: SQL, to: SQL, unit: "day" | "week") {
 export async function loadOverview(days: number) {
   const { from, to } = lastDays(days);
   const active = activeChats(from, to);
-  const [trend, outcomes, treatments, interest] = await Promise.all([
+  const [trend, outcomes, treatments, interest, first] = await Promise.all([
     loadTrend(from, to, "day"),
     // Only visits whose time has come: later today is not "not marked yet".
     rows<Count>(sql`select status as key, count(*)::int as n from appointments where starts_at >= ${from} and starts_at < now() group by 1`),
     rows<Count>(sql`select t as key, count(*)::int as n from insights, unnest(treatments) t where patient_id in (${active}) group by 1 order by 2 desc, 1 limit 7`),
     rows<Count>(sql`select interest as key, count(*)::int as n from insights where interest is not null and patient_id in (${active}) group by 1`),
+    rows<Count>(sql`select treatments[1] as key, count(*)::int as n from insights where cardinality(treatments) > 0 and patient_id in (${active}) group by 1`),
   ]);
-  return { trend, outcomes, treatments, interest };
+  const inquiries = (Object.keys(INQUIRIES) as Inquiry[])
+    .map((inquiry) => ({ inquiry, n: first.filter((row) => inquiryOf([row.key]) === inquiry).reduce((sum, row) => sum + row.n, 0) }))
+    .sort((a, b) => b.n - a.n);
+  return { trend, outcomes, treatments, interest, inquiries };
 }
 
 /** Bookings still to come today and in the six days after, by confirmation call. */
@@ -64,6 +69,25 @@ export function loadWeekAhead() {
     left join appointments a on date_trunc('day', a.starts_at at time zone 'Asia/Karachi') = d
       and a.status = 'scheduled' and a.starts_at >= now() and a.starts_at < ${end}
     group by d order by d`);
+}
+
+/** Money received in the period, and what patients still owe. */
+export async function loadMoney(days: number) {
+  const { from, to } = lastDays(days);
+  const [byProcedure, dues] = await Promise.all([
+    rows<Count>(sql`
+      select coalesce(pr.name, 'Consultation or other') as key, sum(pay.amount)::float8 as n
+      from payments pay left join procedures pr on pr.id = pay.procedure_id
+      where pay.paid_at >= ${from} and pay.paid_at < ${to} group by 1 order by 2 desc, 1`),
+    rows<{ id: number; name: string | null; phone: string | null; due: number; total: number }>(sql`
+      select p.id, p.name, p.phone, sum(d.due)::float8 as due, (sum(sum(d.due)) over ())::float8 as total
+      from patients p join (
+        select pr.patient_id, pr.price - coalesce((select sum(amount) from payments where procedure_id = pr.id), 0) as due
+        from procedures pr where pr.price is not null and pr.status <> 'stopped'
+      ) d on d.patient_id = p.id and d.due > 0
+      group by p.id order by due desc, p.id limit 10`),
+  ]);
+  return { byProcedure, received: byProcedure.reduce((sum, row) => sum + row.n, 0), dues, due: dues[0]?.total ?? 0 };
 }
 
 /** Patients who want to book but have not. */

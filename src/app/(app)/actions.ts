@@ -1,16 +1,17 @@
 "use server";
 
-import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lt, max, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/components/action-form";
 import { db } from "@/db";
-import { appointments, notes, patients, sessions, users } from "@/db/schema";
+import { appointments, notes, patients, payments, procedures, sessions, users } from "@/db/schema";
 import { destroySession, requireAdmin, requireUser } from "@/lib/auth";
+import { reanalyse } from "@/lib/insights";
 import { hashPassword } from "@/lib/password.mjs";
 import { normalizePhone } from "@/lib/phone";
 import { refreshStage } from "@/lib/stage";
-import { clinicDay, dayRange, parseClinicDateTime } from "@/lib/time";
+import { clinicDay, dayRange, parseClinicDateTime, REPEATS, sessionDates, type Repeat } from "@/lib/time";
 
 const text = (data: FormData, key: string) => String(data.get(key) ?? "").trim().slice(0, 5000);
 const id = (data: FormData, key = "id") => {
@@ -28,7 +29,7 @@ function patientFields(data: FormData) {
   const phone = normalizePhone(text(data, "phone"));
   if (!phone) return { error: "Enter a valid phone number, e.g. 03001234567" };
   const name = text(data, "name");
-  if (!name) return { error: "Enter the patient's name" };
+  if (!name) return { error: "Enter the client's name" };
   const ageText = text(data, "age");
   const age = ageText ? Number(ageText) : null;
   if (age !== null && (!Number.isInteger(age) || age < 0 || age > 120)) {
@@ -48,8 +49,19 @@ function patientFields(data: FormData) {
   };
 }
 
+type VisitStatus = (typeof appointments.status.enumValues)[number];
+/** A new status, who set it, and for someone who came today also the time. */
+const marked = (status: VisitStatus, userId: number) => ({
+  status,
+  markedBy: userId,
+  arrivedAt:
+    status === "arrived" || status === "visited"
+      ? sql`coalesce(${appointments.arrivedAt}, case when (${appointments.startsAt} at time zone 'Asia/Karachi')::date = (now() at time zone 'Asia/Karachi')::date then now() end)`
+      : null,
+});
+
 /** Checks in today's booking, or records a walk-in when there is none. */
-async function checkIn(patientId: number) {
+async function checkIn(patientId: number, userId: number) {
   const { start, end } = dayRange(clinicDay());
   await db().transaction(async (tx) => {
     // Locking the patient stops a double click from adding two walk-ins.
@@ -63,7 +75,7 @@ async function checkIn(patientId: number) {
     if (today.some((row) => row.status === "arrived")) return;
     const booked = today.find((row) => row.status === "scheduled");
     if (booked) {
-      await tx.update(appointments).set({ status: "arrived" }).where(eq(appointments.id, booked.id));
+      await tx.update(appointments).set(marked("arrived", userId)).where(eq(appointments.id, booked.id));
       return;
     }
     const now = new Date();
@@ -74,15 +86,18 @@ async function checkIn(patientId: number) {
       startsAt: now,
       endsAt: new Date(now.getTime() + 30 * 60_000),
       status: "arrived",
+      arrivedAt: now,
+      markedBy: userId,
       walkIn: true,
     });
   });
   await refreshStage(patientId, { reopen: true });
+  await reanalyse(patientId);
 }
 
 export async function markArrived(data: FormData) {
-  await requireUser();
-  await checkIn(id(data));
+  const user = await requireUser();
+  await checkIn(id(data), user.id);
   refresh();
 }
 
@@ -92,7 +107,7 @@ export async function logout() {
 }
 
 export async function createPatient(_: FormState, data: FormData): Promise<FormState> {
-  await requireUser();
+  const user = await requireUser();
   const { values, error } = patientFields(data);
   if (!values) return { error };
   const walkIn = data.get("walkIn") === "on";
@@ -102,9 +117,9 @@ export async function createPatient(_: FormState, data: FormData): Promise<FormS
     .onConflictDoNothing({ target: patients.phone })
     .returning({ id: patients.id });
   if (!created) {
-    return { error: "A patient with this phone number already exists. Search for it on the Patients page." };
+    return { error: "A client with this phone number already exists. Search for it on the Clients page." };
   }
-  if (walkIn) await checkIn(created.id);
+  if (walkIn) await checkIn(created.id, user.id);
   refresh();
   redirect(`/patients/${created.id}`);
 }
@@ -116,9 +131,10 @@ export async function updatePatient(patientId: number, _: FormState, data: FormD
   try {
     await db().update(patients).set(values).where(eq(patients.id, patientId));
   } catch (err) {
-    if (isDuplicate(err)) return { error: "Another patient already has this phone number" };
+    if (isDuplicate(err)) return { error: "Another client already has this phone number" };
     throw err;
   }
+  await reanalyse(patientId);
   refresh();
   return { success: "Details saved" };
 }
@@ -148,41 +164,56 @@ export async function addNote(patientId: number, _: FormState, data: FormData): 
   const body = text(data, "body");
   if (!body) return { error: "Write a note first" };
   await db().insert(notes).values({ patientId, authorId: user.id, body });
+  await reanalyse(patientId);
   refresh();
   return { success: "Note saved" };
 }
 
+async function nextSession(procedureId: number) {
+  const [row] = await db().select({ last: max(appointments.sessionNo) }).from(appointments).where(eq(appointments.procedureId, procedureId));
+  return (row.last ?? 0) + 1;
+}
+
 export async function addAppointment(patientId: number, _: FormState, data: FormData): Promise<FormState> {
-  await requireUser();
+  const user = await requireUser();
   const startsAt = parseClinicDateTime(text(data, "startsAt"));
   if (!startsAt) return { error: "Choose a date and time" };
   const [patient] = await db().select().from(patients).where(eq(patients.id, patientId));
-  if (!patient) return { error: "Patient not found" };
+  if (!patient) return { error: "Client not found" };
   const visited = data.get("visited") === "on";
+  const [plan] = data.get("procedureId")
+    ? await db().select().from(procedures).where(and(eq(procedures.id, id(data, "procedureId")), eq(procedures.patientId, patientId)))
+    : [];
   if (visited && startsAt > new Date()) return { error: "A visit that already happened cannot be in the future" };
   await db().insert(appointments).values({
     patientId,
+    ...(plan && { procedureId: plan.id, sessionNo: await nextSession(plan.id), doctor: plan.doctor }),
     status: visited ? "visited" : "scheduled",
+    markedBy: visited ? user.id : null,
     bookedName: patient.name ?? "Unknown",
-    treatment: text(data, "treatment") || patient.treatment,
+    treatment: plan?.name ?? (text(data, "treatment") || patient.treatment),
     startsAt,
     endsAt: new Date(startsAt.getTime() + 30 * 60_000),
   });
   await refreshStage(patientId, { reopen: true });
+  await reanalyse(patientId);
   refresh();
   return { success: visited ? "Visit added" : "Appointment added" };
 }
 
 export async function setAppointmentStatus(data: FormData) {
-  await requireUser();
+  const user = await requireUser();
   const status = appointments.status.enumValues.find((value) => value === data.get("status"));
   if (!status) throw new Error("Invalid status");
   const [row] = await db()
     .update(appointments)
-    .set({ status })
+    .set(marked(status, user.id))
     .where(eq(appointments.id, id(data)))
     .returning({ patientId: appointments.patientId });
-  if (row?.patientId) await refreshStage(row.patientId);
+  if (row?.patientId) {
+    await refreshStage(row.patientId);
+    await reanalyse(row.patientId);
+  }
   refresh();
 }
 
@@ -196,17 +227,21 @@ export async function recordCall(data: FormData) {
 }
 
 export async function markMany(data: FormData) {
-  await requireUser();
+  const user = await requireUser();
   const status = data.get("status") === "visited" ? "visited" : "no_show";
   const ids = data.getAll("ids").map(Number).filter((value) => Number.isInteger(value) && value > 0);
   if (!ids.length) return;
   const rows = await db()
     .update(appointments)
-    .set({ status })
+    .set(marked(status, user.id))
     // Skips anything a colleague marked in the meantime.
     .where(and(inArray(appointments.id, ids), inArray(appointments.status, ["scheduled", "arrived"])))
     .returning({ patientId: appointments.patientId });
-  for (const patientId of new Set(rows.map((row) => row.patientId))) if (patientId) await refreshStage(patientId);
+  for (const patientId of new Set(rows.map((row) => row.patientId))) {
+    if (!patientId) continue;
+    await refreshStage(patientId);
+    await reanalyse(patientId);
+  }
   refresh();
 }
 
@@ -214,9 +249,6 @@ export async function saveVisit(visitId: number, _: FormState, data: FormData): 
   const user = await requireUser();
   const status = appointments.status.enumValues.find((value) => value === data.get("status"));
   if (!status) return { error: "Choose a status" };
-  const amountText = text(data, "amount");
-  const amount = amountText ? Number(amountText) : null;
-  if (amount !== null && (!Number.isInteger(amount) || amount < 0 || amount > 100_000_000)) return { error: "Enter a valid amount" };
   const [visit] = await db().select().from(appointments).where(eq(appointments.id, visitId));
   if (!visit) return { error: "This visit no longer exists" };
 
@@ -227,9 +259,8 @@ export async function saveVisit(visitId: number, _: FormState, data: FormData): 
   await db()
     .update(appointments)
     .set({
-      status,
+      ...(status !== visit.status && marked(status, user.id)),
       ...(callResult !== visit.callResult && { callResult, calledAt: callResult && new Date(), calledBy: callResult && user.id }),
-      amount,
       startsAt,
       endsAt: new Date(startsAt.getTime() + visit.endsAt.getTime() - visit.startsAt.getTime()),
       doctor: text(data, "doctor") || null,
@@ -237,9 +268,116 @@ export async function saveVisit(visitId: number, _: FormState, data: FormData): 
       visitNotes: text(data, "visitNotes") || null,
     })
     .where(eq(appointments.id, visitId));
-  if (visit.patientId) await refreshStage(visit.patientId);
+  if (visit.patientId) {
+    await refreshStage(visit.patientId);
+    await reanalyse(visit.patientId);
+  }
   refresh();
   return { success: "Visit saved" };
+}
+
+const MAX_PKR = 100_000_000;
+/** A whole number of rupees; undefined when it is not valid. */
+function rupees(data: FormData, key: string) {
+  const value = text(data, key).replaceAll(",", "");
+  return /^\d{1,9}$/.test(value) && Number(value) <= MAX_PKR ? Number(value) : undefined;
+}
+
+export async function addProcedure(patientId: number, _: FormState, data: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const name = text(data, "procedure");
+  if (!name) return { error: "Enter the procedure" };
+  const price = text(data, "price") ? rupees(data, "price") : null;
+  if (price === undefined) return { error: "Enter a valid price" };
+  const count = Number(data.get("sessions"));
+  if (!Number.isInteger(count) || count < 1 || count > 50) return { error: "Sessions must be between 1 and 50" };
+  const first = parseClinicDateTime(text(data, "firstAt"));
+  if (!first) return { error: "Choose the date and time of the first session" };
+  const repeat = (Object.keys(REPEATS) as Repeat[]).find((key) => key === data.get("repeat")) ?? "1w";
+
+  const [patient] = await db().select().from(patients).where(eq(patients.id, patientId));
+  if (!patient) return { error: "Client not found" };
+  const [came] = await db()
+    .select({ id: appointments.id })
+    .from(appointments)
+    .where(and(eq(appointments.patientId, patientId), inArray(appointments.status, ["arrived", "visited"])))
+    .limit(1);
+  if (!came) return { error: "A procedure can be added once the client has visited" };
+
+  const doctor = text(data, "doctor") || null;
+  await db().transaction(async (tx) => {
+    const [plan] = await tx
+      .insert(procedures)
+      .values({ patientId, name, doctor, price, notes: text(data, "procedureNotes") || null, createdBy: user.id })
+      .returning({ id: procedures.id });
+    await tx.insert(appointments).values(
+      sessionDates(first, repeat, count).map((startsAt, i) => ({
+        patientId,
+        procedureId: plan.id,
+        sessionNo: i + 1,
+        bookedName: patient.name ?? "Unknown",
+        treatment: name,
+        doctor,
+        startsAt,
+        endsAt: new Date(startsAt.getTime() + 30 * 60_000),
+      })),
+    );
+  });
+  await refreshStage(patientId, { reopen: true });
+  await reanalyse(patientId);
+  refresh();
+  return { success: `${name} added with ${count} ${count === 1 ? "session" : "sessions"}` };
+}
+
+export async function saveProcedure(procedureId: number, _: FormState, data: FormData): Promise<FormState> {
+  await requireUser();
+  const name = text(data, "procedure");
+  if (!name) return { error: "Enter the procedure" };
+  const price = text(data, "price") ? rupees(data, "price") : null;
+  if (price === undefined) return { error: "Enter a valid price" };
+  const status = procedures.status.enumValues.find((value) => value === data.get("status"));
+  if (!status) return { error: "Choose a status" };
+  const [plan] = await db()
+    .update(procedures)
+    .set({ name, price, status, doctor: text(data, "doctor") || null, notes: text(data, "procedureNotes") || null })
+    .where(eq(procedures.id, procedureId))
+    .returning({ patientId: procedures.patientId });
+  if (!plan) return { error: "This procedure no longer exists" };
+  if (status === "stopped") {
+    await db()
+      .update(appointments)
+      .set({ status: "cancelled" })
+      .where(and(eq(appointments.procedureId, procedureId), eq(appointments.status, "scheduled"), gte(appointments.startsAt, new Date())));
+    await refreshStage(plan.patientId);
+  }
+  await reanalyse(plan.patientId);
+  refresh();
+  return { success: "Procedure saved" };
+}
+
+export async function addPayment(patientId: number, appointmentId: number | null, _: FormState, data: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const amount = rupees(data, "amount");
+  if (!amount) return { error: "Enter a valid amount" };
+  const method = payments.method.enumValues.find((value) => value === data.get("method"));
+  if (!method) return { error: "Choose how it was paid" };
+  const paidAt = parseClinicDateTime(text(data, "paidAt"));
+  if (!paidAt || paidAt.getTime() > Date.now() + 60_000) return { error: "Choose when it was paid, not in the future" };
+  const procedureId = data.get("procedureId") ? id(data, "procedureId") : null;
+  if (procedureId) {
+    const [plan] = await db().select({ id: procedures.id }).from(procedures).where(and(eq(procedures.id, procedureId), eq(procedures.patientId, patientId)));
+    if (!plan) return { error: "Choose a procedure of this client" };
+  }
+  await db().insert(payments).values({ patientId, appointmentId, procedureId, amount, method, paidAt, note: text(data, "paymentNote") || null, receivedBy: user.id });
+  refresh();
+  return { success: "Payment saved" };
+}
+
+/** Only admins, so that money cannot quietly disappear from the records. */
+export async function deletePayment(data: FormData) {
+  await requireAdmin();
+  await db().delete(payments).where(eq(payments.id, id(data)));
+  refresh();
 }
 
 const MIN_PASSWORD = 8;

@@ -2,14 +2,17 @@ import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import Link from "next/link";
 import { markArrived } from "@/app/(app)/actions";
 import { db } from "@/db";
-import { appointments, patients, type Appointment, type AppointmentStatus, type Patient, type Stage } from "@/db/schema";
+import { appointments, insights, patients, type Appointment, type AppointmentStatus, type Patient, type Stage } from "@/db/schema";
+import type { Interest } from "@/lib/ai-labels";
 import { formatPhone } from "@/lib/phone";
 import { clinicDay, dayRange, formatDate, formatTime } from "@/lib/time";
 import { StatusButton } from "./appointment-list";
 import { Avatar } from "./avatar";
+import { InquiryBadge } from "./inquiry";
 import { CallBadge, sourceLabels, stageLabels, stageTone } from "./ui";
 
-type Card = { patient: Patient; visit: Appointment | null };
+type Card = { patient: Patient; visit: Appointment | null; insight: { treatments: string[]; interest: Interest | null } | null };
+const insight = { treatments: insights.treatments, interest: insights.interest };
 
 const columns: { stage: Stage; status: AppointmentStatus | null }[] = [
   { stage: "lead", status: null },
@@ -22,18 +25,20 @@ const columns: { stage: Stage; status: AppointmentStatus | null }[] = [
 async function loadCards(stage: Stage, status: AppointmentStatus | null, max: number): Promise<Card[]> {
   if (!status) {
     const rows = await db()
-      .select()
+      .select({ patient: patients, insight })
       .from(patients)
+      .leftJoin(insights, eq(insights.patientId, patients.id))
       .where(eq(patients.stage, stage))
       .orderBy(desc(sql`coalesce(${patients.lastMessageAt}, ${patients.createdAt})`))
       .limit(max);
-    return rows.map((patient) => ({ patient, visit: null }));
+    return rows.map((row) => ({ ...row, visit: null }));
   }
   const todayStart = dayRange(clinicDay()).start.toISOString();
   const rows = await db()
-    .select({ patient: patients, visit: appointments })
+    .select({ patient: patients, visit: appointments, insight })
     .from(appointments)
     .innerJoin(patients, eq(patients.id, appointments.patientId))
+    .leftJoin(insights, eq(insights.patientId, patients.id))
     .where(and(eq(patients.stage, stage), eq(appointments.status, status)))
     .orderBy(
       // Bookings: next one first, forgotten past ones last. Others: latest first.
@@ -48,7 +53,7 @@ async function loadCards(stage: Stage, status: AppointmentStatus | null, max: nu
     .slice(0, max);
 }
 
-function PatientCard({ patient, visit }: Card) {
+function PatientCard({ patient, visit, insight }: Card) {
   const walkIn = visit ? visit.walkIn : patient.source === "walk_in";
   return (
     <li className="rounded-2xl border border-l-4 border-ink/10 border-l-(--tone) bg-white p-3 shadow-sm transition hover:shadow-md">
@@ -61,7 +66,7 @@ function PatientCard({ patient, visit }: Card) {
           {patient.name && <p className="text-xs text-muted tabular-nums">{formatPhone(patient.phone)}</p>}
         </div>
       </div>
-      {(visit?.treatment ?? patient.treatment) && <p className="mt-2 text-sm">{visit?.treatment ?? patient.treatment}</p>}
+      {(visit?.treatment ?? patient.treatment) && <p className="mt-2 text-sm">{visit?.treatment ?? patient.treatment}{visit?.sessionNo && `, session ${visit.sessionNo}`}</p>}
       <p className="mt-1 text-xs text-muted">
         {visit
           ? `${formatDate(visit.startsAt)}, ${formatTime(visit.startsAt)}`
@@ -71,6 +76,7 @@ function PatientCard({ patient, visit }: Card) {
         <span className={`rounded-full px-2 py-0.5 ${walkIn ? "bg-violet-100 text-violet-800" : "bg-ink/8 text-ink"}`}>
           {walkIn ? "Walk-in" : sourceLabels[patient.source]}
         </span>
+        {insight && <InquiryBadge {...insight} />}
         {visit && <CallBadge visit={visit} />}
         {patient.needsFollowUp && (
           <Link href={`/inbox?chat=${patient.id}`} className="rounded-full bg-brand-100 px-2 py-0.5 text-brand-700 hover:underline">
@@ -116,7 +122,7 @@ export async function Pipeline({ fullPage = false }: { fullPage?: boolean }) {
                 <h3 className="flex-1 font-bold">{stageLabels[stage]}</h3>
                 <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-ink tabular-nums">{total}</span>
               </div>
-              {cards[i].length === 0 && <p className="px-4 py-6 text-center text-sm text-muted">No patients</p>}
+              {cards[i].length === 0 && <p className="px-4 py-6 text-center text-sm text-muted">No clients</p>}
               <ul className={`space-y-2.5 overflow-y-auto p-3 empty:hidden ${fullPage ? "max-h-[calc(100dvh-16rem)] min-h-80" : "max-h-[36rem]"}`}>
                 {cards[i].map((card) => <PatientCard key={card.patient.id} {...card} />)}
               </ul>

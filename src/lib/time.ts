@@ -12,6 +12,8 @@ const timeFmt = formatter({ hour: "numeric", minute: "2-digit", hour12: true });
 
 export const formatDate = (d: Date) => dateFmt.format(d);
 export const formatTime = (d: Date) => timeFmt.format(d);
+const shortFmt = formatter({ day: "numeric", month: "short", year: "2-digit" });
+export const shortDate = (d: Date) => shortFmt.format(d);
 export const formatDateTime = (d: Date) => `${formatDate(d)}, ${formatTime(d)}`;
 
 export function greeting(now: Date) {
@@ -37,6 +39,31 @@ export const shiftDay = (day: string, by: number) =>
 
 /** The value for <input type="datetime-local"> in clinic time. */
 export const toClinicInput = (d: Date) => new Date(d.getTime() + 5 * 3_600_000).toISOString().slice(0, 16);
+
+export const REPEATS = {
+  "1w": "Every week",
+  "2w": "Every 2 weeks",
+  "3w": "Every 3 weeks",
+  "1m": "Every month",
+  "2m": "Every 2 months",
+  "3m": "Every 3 months",
+} as const;
+export type Repeat = keyof typeof REPEATS;
+
+/** Session times at the same clinic hour. The 31st falls back to a shorter month's last day. */
+export function sessionDates(first: Date, repeat: Repeat, count: number): Date[] {
+  const step = Number(repeat[0]);
+  return Array.from({ length: count }, (_, i) => {
+    if (repeat[1] === "w") return new Date(first.getTime() + i * step * 7 * DAY_MS);
+    const local = new Date(first.getTime() + 5 * 3_600_000);
+    const day = local.getUTCDate();
+    local.setUTCDate(1);
+    local.setUTCMonth(local.getUTCMonth() + i * step);
+    const lastDay = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth() + 1, 0)).getUTCDate();
+    local.setUTCDate(Math.min(day, lastDay));
+    return new Date(local.getTime() - 5 * 3_600_000);
+  });
+}
 
 /** Parses the value of <input type="datetime-local"> as clinic time. */
 export function parseClinicDateTime(value: string): Date | null {

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { logout } from "@/app/(app)/actions";
 import { ROLES, type Role } from "@/lib/roles";
+import { CLINIC } from "@/lib/clinic";
 import { Avatar } from "./avatar";
 import { LiveRefresh } from "./live-refresh";
 import { Nav } from "./nav";
@@ -45,7 +46,10 @@ export function Shell({
           <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open} className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-brand-50 lg:hidden">
             <Menu size={20} />
           </button>
-          <p className="min-w-0 flex-1 truncate px-2 text-sm font-semibold lg:px-4">Dr. Waris Anwar Aesthetics</p>
+          <div className="min-w-0 flex-1 px-2 text-sm leading-tight lg:px-4">
+            <p className="truncate font-semibold">{CLINIC.name}</p>
+            <a href={CLINIC.map} target="_blank" rel="noreferrer" className="block truncate text-xs text-muted hover:text-brand-700 hover:underline">{CLINIC.address}</a>
+          </div>
           <LiveRefresh version={version} />
           <span className="flex items-center gap-2 text-sm">
             <Avatar name={user.name} size="size-9" />

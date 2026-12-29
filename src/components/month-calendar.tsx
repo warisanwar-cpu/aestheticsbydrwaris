@@ -1,17 +1,17 @@
 import Link from "next/link";
 import type { AppointmentRow } from "./appointment-list";
 import type { AppointmentStatus } from "@/db/schema";
-import { clinicDay, dayRange, formatTime, shiftDay } from "@/lib/time";
+import { clinicDay, dayRange, shiftDay } from "@/lib/time";
 import { statusLabels } from "./ui";
 
-const dots: Record<AppointmentStatus, string> = {
-  scheduled: "bg-sky",
-  arrived: "bg-plum",
-  visited: "bg-leaf",
-  no_show: "bg-gold",
-  cancelled: "bg-ink/30",
+const colors: Record<AppointmentStatus, string> = {
+  scheduled: "bg-sky text-white",
+  arrived: "bg-plum text-white",
+  visited: "bg-green-700 text-white",
+  no_show: "bg-gold text-ink",
+  cancelled: "bg-ink/15 text-ink",
 };
-const PER_DAY = 3;
+const statuses = Object.keys(colors) as AppointmentStatus[];
 
 /** Monday-first weeks that cover the month of `month` (YYYY-MM). */
 export function monthDays(month: string) {
@@ -22,51 +22,47 @@ export function monthDays(month: string) {
   return Array.from({ length: cells }, (_, i) => shiftDay(first, i - weekday));
 }
 
-export function MonthCalendar({ month, rows }: { month: string; rows: AppointmentRow[] }) {
+/** A month at a glance: every day shows how many appointments it has, by status. */
+export function MonthCalendar({ month, selected, rows }: { month: string; selected: string; rows: Pick<AppointmentRow, "startsAt" | "status">[] }) {
   const byDay = Map.groupBy(rows, (row) => clinicDay(row.startsAt));
   const today = clinicDay();
   return (
     <div className="p-3">
-      <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs text-muted">
-        {(Object.keys(dots) as AppointmentStatus[]).map((status) => (
+      <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((name) => (
+          <p key={name} className="text-center text-xs font-semibold text-muted">{name}</p>
+        ))}
+        {monthDays(month).map((day) => {
+          const visits = byDay.get(day) ?? [];
+          const counts = statuses.map((status) => ({ status, n: visits.filter((visit) => visit.status === status).length })).filter(({ n }) => n > 0);
+          return (
+            <Link
+              key={day}
+              href={`/appointments?day=${day}`}
+              scroll={false}
+              aria-current={day === selected ? "date" : undefined}
+              aria-label={`${day}: ${counts.map(({ status, n }) => `${n} ${statusLabels[status]}`).join(", ") || "no appointments"}`}
+              className={`flex min-h-16 min-w-0 flex-col rounded-xl border p-1.5 transition hover:border-brand-500 hover:shadow-md sm:min-h-[4.75rem] sm:rounded-2xl sm:p-2 ${
+                day === selected ? "border-brand-500 bg-brand-100 ring-2 ring-brand-500" : visits.length ? "border-ink/10 bg-brand-50" : "border-line bg-white"
+              } ${day.startsWith(month) ? "" : "opacity-40"}`}
+            >
+              <span className={`grid size-6 place-items-center rounded-full text-xs font-bold tabular-nums ${day === today ? "bg-brand-600 text-white" : ""}`}>{Number(day.slice(8))}</span>
+              <span className="mt-auto flex flex-wrap gap-0.5 sm:gap-1">
+                {counts.map(({ status, n }) => (
+                  <span key={status} title={`${n} ${statusLabels[status]}`} className={`min-w-5 rounded-full px-1 text-center text-xs font-bold tabular-nums ${colors[status]}`}>{n}</span>
+                ))}
+              </span>
+            </Link>
+          );
+        })}
+      </div>
+      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs text-muted">
+        {statuses.map((status) => (
           <li key={status} className="flex items-center gap-1.5">
-            <span aria-hidden className={`size-2 rounded-full ${dots[status]}`} /> {statusLabels[status]}
+            <span aria-hidden className={`size-2.5 rounded-full ${colors[status]}`} /> {statusLabels[status]}
           </li>
         ))}
       </ul>
-      <div className="overflow-x-auto">
-        <div className="grid min-w-[52rem] grid-cols-7 gap-1.5">
-          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((name) => (
-            <p key={name} className="px-2 text-xs font-semibold text-muted">{name}</p>
-          ))}
-          {monthDays(month).map((day) => {
-            const visits = byDay.get(day) ?? [];
-            const inMonth = day.startsWith(month);
-            return (
-              <Link
-                key={day}
-                href={`/appointments?day=${day}`}
-                aria-label={`${day}: ${visits.length} appointments`}
-                className={`min-h-28 min-w-0 rounded-2xl border p-2 text-xs transition hover:border-brand-500 ${
-                  day === today ? "border-brand-500 bg-brand-50" : "border-line bg-white"
-                } ${inMonth ? "" : "opacity-45"}`}
-              >
-                <span className="mb-1 flex items-center justify-between">
-                  <span className="font-semibold tabular-nums">{Number(day.slice(8))}</span>
-                  {visits.length > 0 && <span className="rounded-full bg-ink px-1.5 font-semibold text-white tabular-nums">{visits.length}</span>}
-                </span>
-                {visits.slice(0, PER_DAY).map((visit) => (
-                  <span key={visit.id} className="flex items-center gap-1.5 py-0.5">
-                    <span aria-hidden className={`size-2 shrink-0 rounded-full ${dots[visit.status]}`} />
-                    <span className="truncate">{formatTime(visit.startsAt)} {visit.bookedName}</span>
-                  </span>
-                ))}
-                {visits.length > PER_DAY && <span className="text-muted">+{visits.length - PER_DAY} more</span>}
-              </Link>
-            );
-          })}
-        </div>
-      </div>
     </div>
   );
 }

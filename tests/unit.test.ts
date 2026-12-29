@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseEvent } from "../src/lib/calendar-event";
 import { parseSheetTime, readChatSheet } from "../src/lib/chat-sheet";
-import { parseCsv } from "../src/lib/csv";
+import { fromAway } from "../src/lib/clinic";
+import { inquiryOf } from "../src/lib/ai-labels";
+import { parseCsv, toCsv } from "../src/lib/csv";
 import { formatPhone, normalizePhone } from "../src/lib/phone";
-import { clinicDay, dayRange, isDay, parseClinicDateTime, shiftDay } from "../src/lib/time";
+import { clinicDay, dayRange, isDay, parseClinicDateTime, sessionDates, shiftDay } from "../src/lib/time";
 
 test("phone formats all map to WhatsApp's form", () => {
   for (const raw of ["03001234567", "0300-1234567", "+92 300 1234567", "923001234567", "00923001234567", "3001234567", "+92 0300 1234567"]) {
@@ -28,6 +30,11 @@ test("calendar event titles", () => {
   assert.deepEqual(parseEvent("Staff meeting", ""), { name: "Staff meeting", phone: null, treatment: null, notes: null });
 });
 
+test("clients from outside Lahore", () => {
+  for (const city of ["Multan", "Dubai", "Karachi "]) assert.equal(fromAway(city), true, city);
+  for (const city of ["Lahore", "lahore cantt", "DHA, LHR", "لاہور", "", " ", null]) assert.equal(fromAway(city), false, String(city));
+});
+
 test("clinic days use Pakistan time", () => {
   assert.equal(clinicDay(new Date("2026-12-29T20:00:00Z")), "2026-12-30");
   assert.equal(dayRange("2026-12-30").start.toISOString(), "2026-12-29T19:00:00.000Z");
@@ -39,6 +46,24 @@ test("clinic days use Pakistan time", () => {
 
 test("csv with quotes, commas and line breaks", () => {
   assert.deepEqual(parseCsv('\uFEFFa,b\r\n"x, ""y""\nz",2\r\n\r\n'), [["a", "b"], ['x, "y"\nz', "2"]]);
+});
+
+test("csv output is quoted and cannot run formulas", () => {
+  const text = toCsv([["a,b", 'say "hi"', -5, null], ["=1+1", "line\nbreak", "نام", "ok"]]);
+  assert.equal(text, "\uFEFF\"a,b\",\"say \"\"hi\"\"\",-5,\r\n'=1+1,\"line\nbreak\",نام,ok\r\n");
+});
+
+test("sessions repeat weekly or monthly at the same clinic time", () => {
+  const list = (first: string, repeat: "2w" | "1m" | "3m", n: number) => sessionDates(new Date(first + "+05:00"), repeat, n).map((d) => new Date(d.getTime() + 5 * 3_600_000).toISOString().slice(0, 16));
+  assert.deepEqual(list("2026-12-28T15:00", "2w", 3), ["2026-12-28T15:00", "2027-01-11T15:00", "2027-01-25T15:00"]);
+  assert.deepEqual(list("2026-12-31T02:00", "1m", 4), ["2026-12-31T02:00", "2027-01-31T02:00", "2027-02-28T02:00", "2027-03-31T02:00"]);
+  assert.deepEqual(list("2026-11-30T15:00", "3m", 2), ["2026-11-30T15:00", "2027-02-28T15:00"]);
+});
+
+test("an inquiry gets the group of the treatment wanted most", () => {
+  assert.equal(inquiryOf(["Botox", "Hair PRP"]), "lifting");
+  assert.equal(inquiryOf([]), null);
+  assert.equal(inquiryOf(null), null);
 });
 
 test("chat history sheet", () => {

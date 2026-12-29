@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 type Point = { label: string; chats: number; visits: number };
 const SERIES = [
-  { key: "chats", name: "Patients who messaged", color: "#ef5824" },
+  { key: "chats", name: "Clients who messaged", color: "#ef5824" },
   { key: "visits", name: "Appointments", color: "#2a78d6" },
 ] as const;
 const HEIGHT = 240;

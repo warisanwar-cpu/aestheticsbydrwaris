@@ -1,25 +1,28 @@
 import { eq } from "drizzle-orm";
-import { ClipboardPen, Phone } from "lucide-react";
+import { Banknote, ClipboardPen, MapPin, Phone } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
-import { CallBadge, PageHeader, Section, StatusBadge, statusLabels } from "@/components/ui";
+import { PaymentForm, PaymentList } from "@/components/care";
+import { CallBadge, PageHeader, Section, StatusBadge, statusLabels, TravelBadge } from "@/components/ui";
 import { appointments, type AppointmentStatus } from "@/db/schema";
+import { CLINIC } from "@/lib/clinic";
 import { requireUser } from "@/lib/auth";
 import { formatPhone } from "@/lib/phone";
-import { listAppointments } from "@/lib/queries";
+import { listAppointments, loadCare } from "@/lib/queries";
 import { formatDateTime, toClinicInput } from "@/lib/time";
 import { saveVisit } from "../../actions";
 
 export const metadata: Metadata = { title: "Visit" };
 
 export default async function VisitPage({ params }: PageProps<"/appointments/[id]">) {
-  await requireUser();
+  const user = await requireUser();
   const { id } = await params;
   if (!/^\d{1,9}$/.test(id)) notFound();
   const [visit] = await listAppointments(eq(appointments.id, Number(id)));
   if (!visit) notFound();
+  const care = visit.patientId ? await loadCare(visit.patientId) : null;
   const fromCalendar = visit.googleEventId !== null;
 
   return (
@@ -28,18 +31,21 @@ export default async function VisitPage({ params }: PageProps<"/appointments/[id
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={visit.status} />
           <CallBadge visit={visit} />
+          <TravelBadge city={visit.city} />
           {visit.phone && <a href={`tel:+${visit.phone}`} className="btn"><Phone size={16} /> Call</a>}
-          {visit.patientId && <Link href={`/patients/${visit.patientId}`} className="btn">Patient page</Link>}
+          {visit.patientId && <Link href={`/patients/${visit.patientId}`} className="btn">Client page</Link>}
         </div>
       </PageHeader>
-      <div className="max-w-3xl">
+      <div className="max-w-3xl space-y-6">
         <Section title="Visit details" icon={ClipboardPen} tone="blue">
           <div className="p-4">
             <p className="mb-4 text-sm text-muted">
               {formatDateTime(visit.startsAt)} · {formatPhone(visit.phone)}
               {visit.treatment && ` · ${visit.treatment}`}
+              {visit.sessionNo && ` · Session ${visit.sessionNo}`}
               {fromCalendar && ". Booked in Google Calendar: change the time there."}
             </p>
+            <p className="mb-4 flex items-center gap-1.5 text-sm font-medium"><MapPin size={15} aria-hidden className="shrink-0 text-brand-600" /> <a href={CLINIC.map} target="_blank" rel="noreferrer" className="hover:underline">Visit at the clinic: {CLINIC.address}</a></p>
             {visit.notes && <p className="mb-4 rounded-2xl bg-ink/5 px-4 py-2.5 text-sm break-words">{visit.notes}</p>}
             <ActionForm action={saveVisit.bind(null, visit.id)} submit="Save visit" keep>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -75,10 +81,6 @@ export default async function VisitPage({ params }: PageProps<"/appointments/[id
                   <label className="label" htmlFor="treatmentDone">Treatment done</label>
                   <input className="input" id="treatmentDone" name="treatmentDone" defaultValue={visit.treatmentDone ?? ""} />
                 </div>
-                <div>
-                  <label className="label" htmlFor="amount">Amount paid (PKR)</label>
-                  <input className="input" id="amount" name="amount" type="number" min={0} max={100_000_000} step={1} defaultValue={visit.amount ?? ""} />
-                </div>
               </div>
               <div>
                 <label className="label" htmlFor="visitNotes">Doctor&apos;s notes</label>
@@ -87,6 +89,14 @@ export default async function VisitPage({ params }: PageProps<"/appointments/[id
             </ActionForm>
           </div>
         </Section>
+        {care && visit.patientId && (
+          <Section title="Payments for this visit" icon={Banknote} tone="gold">
+            <PaymentList payments={care.payments.filter((payment) => payment.appointmentId === visit.id)} isAdmin={user.role === "admin"} />
+            <div className="border-t border-line p-4">
+              <PaymentForm patientId={visit.patientId} visitId={visit.id} procedureId={visit.procedureId} plans={care.procedures} />
+            </div>
+          </Section>
+        )}
       </div>
     </>
   );

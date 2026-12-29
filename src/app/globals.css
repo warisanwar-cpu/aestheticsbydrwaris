@@ -24,7 +24,7 @@
   }
 }
 @theme inline {
-  --font-sans: var(--font-figtree), system-ui, sans-serif;
+  --font-sans: var(--font-vin-sans), system-ui, sans-serif;
 }
 
 /* A section's colour. Cards get a tinted heading, tiles are filled with --tile. */
@@ -60,6 +60,11 @@
 }
 
 @layer base {
+  :root {
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9360d' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+    --tick-brand: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cf4412' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  }
   html { color-scheme: light; }
   body {
     @apply bg-canvas text-ink;
@@ -68,10 +73,33 @@
   }
   button:not(:disabled), select, summary { cursor: pointer; }
   :focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
+  summary {
+    @apply inline-flex items-center gap-1.5 transition hover:text-brand-700;
+    list-style: none;
+    &::-webkit-details-marker { display: none; }
+    &::after {
+      content: "";
+      @apply size-4 shrink-0 transition-transform;
+      background: var(--chevron) center / contain no-repeat;
+    }
+    [open] > &::after { rotate: 180deg; }
+  }
+  input[type="checkbox"] {
+    @apply cursor-pointer rounded-md border-2 border-ink/25 bg-white transition hover:border-brand-500 checked:border-brand-600 checked:bg-brand-600;
+    appearance: none;
+    &:checked { background-image: var(--tick); background-position: center; background-repeat: no-repeat; background-size: 85%; }
+  }
+  input::-webkit-calendar-picker-indicator { @apply cursor-pointer rounded-md p-1 opacity-60 transition hover:bg-brand-100 hover:opacity-100; }
+  input::file-selector-button { @apply mr-3 cursor-pointer rounded-full bg-brand-100 px-3 py-1 font-semibold text-brand-700; }
   * { scrollbar-width: thin; scrollbar-color: rgb(31 27 25 / 0.25) transparent; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   }
+}
+
+@media print {
+  @page { margin: 12mm; }
+  body { background: #fff; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
 
 @layer components {
@@ -91,6 +119,45 @@
   }
   .input {
     @apply block min-h-10 w-full rounded-2xl border border-ink/20 bg-white px-4 py-2 text-base outline-none transition placeholder:text-muted/80 focus:border-brand-500 focus:shadow-[0_0_0_4px_rgb(239_88_36/0.18)] sm:text-sm;
+  }
+  /* Drop-downs: our own arrow everywhere, and our own list where the browser allows it. */
+  select.input {
+    @apply cursor-pointer pr-10 font-medium hover:border-brand-500;
+    appearance: none;
+    background-image: var(--chevron);
+    background-position: right 0.85rem center;
+    background-repeat: no-repeat;
+    background-size: 1.1rem;
+  }
+  @supports (appearance: base-select) {
+    select.input {
+      @apply flex items-center justify-between gap-3 pr-3.5;
+      appearance: base-select;
+      background-image: none;
+      &::picker-icon {
+        content: "";
+        @apply size-[1.1rem] shrink-0 transition-transform;
+        background: var(--chevron) center / contain no-repeat;
+      }
+      &:open { @apply border-brand-500; }
+      &:open::picker-icon { rotate: 180deg; }
+      &::picker(select) {
+        appearance: base-select;
+        @apply my-1.5 rounded-2xl border border-ink/10 bg-white p-1.5 text-ink;
+        box-shadow: 0 24px 48px -16px rgb(31 27 25 / 0.35);
+      }
+      option {
+        @apply flex min-h-10 cursor-pointer items-center justify-between gap-4 rounded-xl px-3 text-sm font-medium transition-colors;
+      }
+      option:hover, option:focus-visible { @apply bg-brand-50 text-brand-700 outline-none; }
+      option:checked { @apply bg-brand-100 font-semibold text-brand-700; }
+      option::checkmark {
+        content: "";
+        order: 1;
+        @apply size-4 shrink-0;
+        background: var(--tick-brand) center / contain no-repeat;
+      }
+    }
   }
   .label {
     @apply mb-1.5 block text-sm font-medium;

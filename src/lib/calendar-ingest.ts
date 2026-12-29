@@ -1,7 +1,8 @@
 import "server-only";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { appointments, insights, patients } from "@/db/schema";
+import { appointments, patients } from "@/db/schema";
+import { reanalyse } from "./insights";
 import { parseEvent } from "./calendar-event";
 import { refreshStage } from "./stage";
 
@@ -105,7 +106,7 @@ export async function ingestEvent(event: CalendarEvent) {
 
   if (patientId) {
     await refreshStage(patientId, { reopen: isNew });
-    await db().update(insights).set({ stale: true }).where(eq(insights.patientId, patientId));
+    await reanalyse(patientId);
   }
   return { patientId, created: isNew };
 }
