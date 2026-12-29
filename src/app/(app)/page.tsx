@@ -1,4 +1,4 @@
-import { CalendarDays, CircleCheck, MessagesSquare, UserPlus } from "lucide-react";
+import { CalendarDays, CircleCheck, MessagesSquare, PhoneCall, UserPlus } from "lucide-react";
 import { and, count, eq, gte, inArray, lt } from "drizzle-orm";
 import Link from "next/link";
 import { AppointmentList } from "@/components/appointment-list";
@@ -8,7 +8,7 @@ import { db } from "@/db";
 import { appointments, patients } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { syncIsStale } from "@/lib/google-sync";
-import { listAppointments } from "@/lib/queries";
+import { listAppointments, toCall } from "@/lib/queries";
 import { clinicDay, dayRange, formatDate, greeting } from "@/lib/time";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -19,12 +19,14 @@ export default async function Dashboard() {
   const today = dayRange(day);
   const monthStart = dayRange(`${day.slice(0, 8)}01`).start;
 
-  const [todayRows, [newToday], [waiting], [visits], [unmarked]] = await Promise.all([
+  const [todayRows, [newToday], [waiting], [visits], [unmarked], calls, [callCount]] = await Promise.all([
     listAppointments(and(gte(appointments.startsAt, today.start), lt(appointments.startsAt, today.end))),
     db().select({ n: count() }).from(patients).where(gte(patients.createdAt, today.start)),
     db().select({ n: count() }).from(patients).where(eq(patients.needsFollowUp, true)),
     db().select({ n: count() }).from(appointments).where(and(eq(appointments.status, "visited"), gte(appointments.startsAt, monthStart))),
     db().select({ n: count() }).from(appointments).where(and(inArray(appointments.status, ["scheduled", "arrived"]), lt(appointments.startsAt, today.start))),
+    listAppointments(toCall(), "asc", 5),
+    db().select({ n: count() }).from(appointments).where(toCall()),
   ]);
 
   const now = new Date();
@@ -75,6 +77,17 @@ export default async function Dashboard() {
           {unmarked.n} past {unmarked.n === 1 ? "appointment is" : "appointments are"} not marked as visited or no-show.{" "}
           <Link href="/appointments?view=unmarked" className="font-semibold underline">Update now</Link>
         </p>
+      )}
+
+      {calls.length > 0 && (
+        <Section
+          title={`Call to confirm (${callCount.n})`}
+          icon={PhoneCall}
+          tone="orange"
+          aside={<Link href="/appointments?view=calls" className="text-sm font-semibold text-brand-600 hover:underline">See all</Link>}
+        >
+          <AppointmentList rows={calls} showDate calling empty="" />
+        </Section>
       )}
 
       <h2 className="mt-8 mb-3 flex items-center gap-2.5 text-xl font-bold tracking-tight">

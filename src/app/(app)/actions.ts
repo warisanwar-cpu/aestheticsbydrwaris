@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, eq, gte, lt } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/components/action-form";
@@ -41,6 +41,9 @@ function patientFields(data: FormData) {
       age,
       gender: text(data, "gender") || null,
       treatment: text(data, "treatment") || null,
+      city: text(data, "city") || null,
+      concern: text(data, "concern") || null,
+      medicalHistory: text(data, "medicalHistory") || null,
     },
   };
 }
@@ -117,7 +120,7 @@ export async function updatePatient(patientId: number, _: FormState, data: FormD
     throw err;
   }
   refresh();
-  return null;
+  return { success: "Details saved" };
 }
 
 export async function markFollowedUp(data: FormData) {
@@ -155,8 +158,11 @@ export async function addAppointment(patientId: number, _: FormState, data: Form
   if (!startsAt) return { error: "Choose a date and time" };
   const [patient] = await db().select().from(patients).where(eq(patients.id, patientId));
   if (!patient) return { error: "Patient not found" };
+  const visited = data.get("visited") === "on";
+  if (visited && startsAt > new Date()) return { error: "A visit that already happened cannot be in the future" };
   await db().insert(appointments).values({
     patientId,
+    status: visited ? "visited" : "scheduled",
     bookedName: patient.name ?? "Unknown",
     treatment: text(data, "treatment") || patient.treatment,
     startsAt,
@@ -164,7 +170,7 @@ export async function addAppointment(patientId: number, _: FormState, data: Form
   });
   await refreshStage(patientId, { reopen: true });
   refresh();
-  return { success: "Appointment added" };
+  return { success: visited ? "Visit added" : "Appointment added" };
 }
 
 export async function setAppointmentStatus(data: FormData) {
@@ -178,6 +184,62 @@ export async function setAppointmentStatus(data: FormData) {
     .returning({ patientId: appointments.patientId });
   if (row?.patientId) await refreshStage(row.patientId);
   refresh();
+}
+
+export async function recordCall(data: FormData) {
+  const user = await requireUser();
+  await db()
+    .update(appointments)
+    .set({ callResult: data.get("result") === "confirmed" ? "confirmed" : "no_answer", calledAt: new Date(), calledBy: user.id })
+    .where(and(eq(appointments.id, id(data)), eq(appointments.status, "scheduled")));
+  refresh();
+}
+
+export async function markMany(data: FormData) {
+  await requireUser();
+  const status = data.get("status") === "visited" ? "visited" : "no_show";
+  const ids = data.getAll("ids").map(Number).filter((value) => Number.isInteger(value) && value > 0);
+  if (!ids.length) return;
+  const rows = await db()
+    .update(appointments)
+    .set({ status })
+    // Skips anything a colleague marked in the meantime.
+    .where(and(inArray(appointments.id, ids), inArray(appointments.status, ["scheduled", "arrived"])))
+    .returning({ patientId: appointments.patientId });
+  for (const patientId of new Set(rows.map((row) => row.patientId))) if (patientId) await refreshStage(patientId);
+  refresh();
+}
+
+export async function saveVisit(visitId: number, _: FormState, data: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const status = appointments.status.enumValues.find((value) => value === data.get("status"));
+  if (!status) return { error: "Choose a status" };
+  const amountText = text(data, "amount");
+  const amount = amountText ? Number(amountText) : null;
+  if (amount !== null && (!Number.isInteger(amount) || amount < 0 || amount > 100_000_000)) return { error: "Enter a valid amount" };
+  const [visit] = await db().select().from(appointments).where(eq(appointments.id, visitId));
+  if (!visit) return { error: "This visit no longer exists" };
+
+  // Google Calendar decides the time of its own bookings.
+  const startsAt = visit.googleEventId ? visit.startsAt : parseClinicDateTime(text(data, "startsAt"));
+  if (!startsAt) return { error: "Choose a date and time" };
+  const callResult = appointments.callResult.enumValues.find((value) => value === data.get("callResult")) ?? null;
+  await db()
+    .update(appointments)
+    .set({
+      status,
+      ...(callResult !== visit.callResult && { callResult, calledAt: callResult && new Date(), calledBy: callResult && user.id }),
+      amount,
+      startsAt,
+      endsAt: new Date(startsAt.getTime() + visit.endsAt.getTime() - visit.startsAt.getTime()),
+      doctor: text(data, "doctor") || null,
+      treatmentDone: text(data, "treatmentDone") || null,
+      visitNotes: text(data, "visitNotes") || null,
+    })
+    .where(eq(appointments.id, visitId));
+  if (visit.patientId) await refreshStage(visit.patientId);
+  refresh();
+  return { success: "Visit saved" };
 }
 
 const MIN_PASSWORD = 8;

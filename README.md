@@ -67,7 +67,7 @@ If the CRM is down, WhatsApp replies continue.
 
 ## AI analysis
 
-While the app runs, it sends chats that have been quiet for 5 minutes to Gemini, which returns a summary, treatments, topics and interest level. Names and phone numbers stored in the CRM are not sent, but anything a patient typed in the chat is. Set `GEMINI_MODEL` to use another model.
+While the app runs, it sends chats that have been quiet for 5 minutes, and booking notes, to Gemini. It returns a summary, treatments, topics, interest level and stated details such as name, gender, age, city and concern. Empty patient fields are filled from this; anything staff typed is kept. The CRM's own name and phone fields are not sent, but anything a patient typed in the chat is. Set `GEMINI_MODEL` to use another model.
 
 ## How data is matched
 

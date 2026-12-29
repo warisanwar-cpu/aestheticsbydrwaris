@@ -7,7 +7,7 @@ import { formatPhone } from "@/lib/phone";
 import { clinicDay, dayRange, formatDate, formatTime } from "@/lib/time";
 import { StatusButton } from "./appointment-list";
 import { Avatar } from "./avatar";
-import { sourceLabels, stageLabels } from "./ui";
+import { CallBadge, sourceLabels, stageLabels } from "./ui";
 
 const PER_COLUMN = 15;
 type Card = { patient: Patient; visit: Appointment | null };
@@ -72,6 +72,7 @@ function PatientCard({ patient, visit }: Card) {
         <span className={`rounded-full px-2 py-0.5 ${walkIn ? "bg-violet-100 text-violet-800" : "bg-ink/8 text-ink"}`}>
           {walkIn ? "Walk-in" : sourceLabels[patient.source]}
         </span>
+        {visit && <CallBadge visit={visit} />}
         {patient.needsFollowUp && (
           <Link href={`/inbox?chat=${patient.id}`} className="rounded-full bg-brand-100 px-2 py-0.5 text-brand-700 hover:underline">
             Waiting for reply

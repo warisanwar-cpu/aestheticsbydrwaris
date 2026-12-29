@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { AppointmentStatus, Patient, Stage } from "@/db/schema";
+import type { Appointment, AppointmentStatus, Patient, Stage } from "@/db/schema";
 
 export const stageLabels: Record<Stage, string> = {
   lead: "New lead",
@@ -49,6 +49,18 @@ export const StageBadge = ({ stage }: { stage: Stage }) => (
 export const StatusBadge = ({ status }: { status: AppointmentStatus }) => (
   <Badge tone={tones[status]}>{statusLabels[status]}</Badge>
 );
+
+/** Where a coming booking stands with the confirmation call. */
+export function CallBadge({ visit }: { visit: Pick<Appointment, "status" | "startsAt" | "callResult"> }) {
+  if (visit.status !== "scheduled") return null;
+  if (visit.callResult === "confirmed") return <Badge tone="bg-green-100 text-green-800">Confirmed</Badge>;
+  if (visit.startsAt < new Date()) return null;
+  return visit.callResult === "no_answer" ? (
+    <Badge tone="bg-amber-100 text-amber-900">No answer</Badge>
+  ) : (
+    <Badge tone="bg-brand-100 text-brand-700">Not called</Badge>
+  );
+}
 
 export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (

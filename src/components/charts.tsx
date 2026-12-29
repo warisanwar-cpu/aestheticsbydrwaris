@@ -36,17 +36,17 @@ export function Bars({ items, total, unit, empty }: { items: { label: string; n:
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const hour = (h: number) => `${h % 12 || 12}${h % 24 < 12 ? "am" : "pm"}`;
 
-/** Messages by weekday and two-hour slot. Darker means more. */
-export function BusyHours({ cells }: { cells: { weekday: number; slot: number; n: number }[] }) {
+/** Messages or visits by weekday and two-hour slot. Darker means more. */
+export function BusyHours({ cells, unit }: { cells: { weekday: number; slot: number; n: number }[]; unit: string }) {
   const max = Math.max(...cells.map((cell) => cell.n), 0);
-  if (!max) return <Empty>No messages in this period.</Empty>;
+  if (!max) return <Empty>No {unit} in this period.</Empty>;
   const slots = Array.from({ length: 12 }, (_, slot) => slot);
   const value = (day: number, slot: number) => cells.find((cell) => cell.weekday === day + 1 && cell.slot === slot)?.n ?? 0;
   return (
     <div className="p-4">
       <div className="overflow-x-auto pt-9">
         <table className="w-full min-w-[32rem] table-fixed border-separate border-spacing-0.5 text-xs">
-          <caption className="sr-only">Patient messages by weekday and time</caption>
+          <caption className="sr-only">{unit} by weekday and time</caption>
           <thead>
             <tr>
               <th className="w-10"><span className="sr-only">Day</span></th>
@@ -80,7 +80,7 @@ export function BusyHours({ cells }: { cells: { weekday: number; slot: number; n
       <div className="mt-3 flex items-center gap-2 text-xs text-muted">
         <span>0</span>
         <span className="h-2 w-28 rounded-full" style={{ background: "linear-gradient(to right in oklab, #f5f5f4, #a9360d)" }} />
-        <span>{max.toLocaleString("en")} messages</span>
+        <span>{max.toLocaleString("en")} {unit}</span>
       </div>
     </div>
   );

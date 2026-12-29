@@ -29,6 +29,13 @@
       "when": 1798544333945,
       "tag": "0003_google",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798545856267,
+      "tag": "0004_visits",
+      "breakpoints": true
     }
   ]
 }

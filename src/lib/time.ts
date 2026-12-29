@@ -35,6 +35,9 @@ export function dayRange(day: string) {
 export const shiftDay = (day: string, by: number) =>
   clinicDay(new Date(dayRange(day).start.getTime() + by * DAY_MS));
 
+/** The value for <input type="datetime-local"> in clinic time. */
+export const toClinicInput = (d: Date) => new Date(d.getTime() + 5 * 3_600_000).toISOString().slice(0, 16);
+
 /** Parses the value of <input type="datetime-local"> as clinic time. */
 export function parseClinicDateTime(value: string): Date | null {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;

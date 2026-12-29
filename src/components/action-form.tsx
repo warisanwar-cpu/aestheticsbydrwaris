@@ -10,18 +10,21 @@ export function ActionForm({
   submit,
   children,
   className = "space-y-4",
+  keep = false,
 }: {
   action: (state: FormState, data: FormData) => Promise<FormState>;
   submit: string;
   children?: ReactNode;
   className?: string;
+  /** Keep the values after saving, for forms that edit something. */
+  keep?: boolean;
 }) {
   const [state, run, pending] = useActionState(action, null);
   const form = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
-    if (state?.success) form.current?.reset();
-  }, [state]);
+    if (state?.success && !keep) form.current?.reset();
+  }, [state, keep]);
 
   return (
     <form

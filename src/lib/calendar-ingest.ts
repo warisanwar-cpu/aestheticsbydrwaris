@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { appointments, patients } from "@/db/schema";
+import { appointments, insights, patients } from "@/db/schema";
 import { parseEvent } from "./calendar-event";
 import { refreshStage } from "./stage";
 
@@ -56,7 +56,7 @@ export async function ingestEvent(event: CalendarEvent) {
           set: {
             name: sql`coalesce(${patients.name}, excluded.name)`,
             createdAt: sql`least(${patients.createdAt}, excluded.created_at)`,
-            treatment: sql`coalesce(excluded.treatment, ${patients.treatment})`,
+            treatment: sql`coalesce(${patients.treatment}, excluded.treatment)`,
           },
         })
         .returning({ id: patients.id });
@@ -92,12 +92,20 @@ export async function ingestEvent(event: CalendarEvent) {
       .values({ googleEventId: event.id, ...details })
       .onConflictDoUpdate({
         target: appointments.googleEventId,
-        set: { ...details, notes: sql`coalesce(excluded.notes, ${appointments.notes})` },
+        set: {
+          ...details,
+          notes: sql`coalesce(excluded.notes, ${appointments.notes})`,
+          // A new time has to be confirmed again.
+          callResult: sql`case when ${appointments.startsAt} = excluded.starts_at then ${appointments.callResult} end`,
+        },
       })
       .returning({ isNew: sql<boolean>`xmax = 0` });
     return { patientId, isNew: row.isNew };
   });
 
-  if (patientId) await refreshStage(patientId, { reopen: isNew });
+  if (patientId) {
+    await refreshStage(patientId, { reopen: isNew });
+    await db().update(insights).set({ stale: true }).where(eq(insights.patientId, patientId));
+  }
   return { patientId, created: isNew };
 }

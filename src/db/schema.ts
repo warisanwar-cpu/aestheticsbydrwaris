@@ -46,6 +46,10 @@ export const patients = pgTable(
     treatment: text("treatment"),
     gender: text("gender"),
     age: integer("age"),
+    city: text("city"),
+    concern: text("concern"),
+    // Allergies, conditions and medicines.
+    medicalHistory: text("medical_history"),
     needsFollowUp: boolean("needs_follow_up").notNull().default(false),
     lastMessageAt: time("last_message_at"),
     createdAt: time("created_at").notNull().defaultNow(),
@@ -72,9 +76,19 @@ export const appointments = pgTable(
     })
       .notNull()
       .default("scheduled"),
+    // Staff call every booking to confirm it. Null: not called yet.
+    callResult: text("call_result", { enum: ["confirmed", "no_answer"] }),
+    calledAt: time("called_at"),
+    calledBy: integer("called_by").references(() => users.id, { onDelete: "set null" }),
     // Came without a booking.
     walkIn: boolean("walk_in").notNull().default(false),
+    // From the booking; calendar changes overwrite it.
     notes: text("notes"),
+    // Filled in by staff, never touched by the calendar sync.
+    doctor: text("doctor"),
+    treatmentDone: text("treatment_done"),
+    amount: integer("amount"),
+    visitNotes: text("visit_notes"),
     createdAt: time("created_at").notNull().defaultNow(),
   },
   (t) => [
@@ -118,7 +132,16 @@ export const notes = pgTable(
   (t) => [index("notes_patient_idx").on(t.patientId)],
 );
 
-/** What Gemini found in a patient's chat. */
+export type PatientDetails = {
+  gender?: string;
+  ageRange?: string;
+  city?: string;
+  concern?: string;
+  duration?: string;
+  previousTreatment?: string;
+};
+
+/** What Gemini found in a patient's chat and bookings. */
 export const insights = pgTable("insights", {
   patientId: integer("patient_id")
     .primaryKey()
@@ -130,6 +153,9 @@ export const insights = pgTable("insights", {
   topics: text("topics").array().notNull(),
   // The patient's last message time when this was written.
   analysedUntil: time("analysed_until").notNull(),
+  details: jsonb("details").$type<PatientDetails>().notNull().default({}),
+  // A booking changed since, so read everything again.
+  stale: boolean("stale").notNull().default(true),
 });
 
 type SourceStatus = { at?: string; error?: string };

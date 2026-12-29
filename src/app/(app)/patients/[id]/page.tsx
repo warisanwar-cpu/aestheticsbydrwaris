@@ -74,7 +74,7 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
         <div className="space-y-6">
           <Section title="Details" icon={IdCard} tone="gold">
             <div className="p-4">
-              <ActionForm action={updatePatient.bind(null, id)} submit="Save details">
+              <ActionForm action={updatePatient.bind(null, id)} submit="Save details" keep>
                 <PatientFields patient={patient} />
               </ActionForm>
             </div>
@@ -94,8 +94,12 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
                     <input className="input" id="visitTreatment" name="treatment" placeholder={patient.treatment ?? ""} />
                   </div>
                 </div>
+                <label className="flex items-center gap-2 text-sm font-medium">
+                  <input type="checkbox" name="visited" className="size-4 accent-brand-600" />
+                  This visit already happened
+                </label>
                 <p className="text-sm text-muted">
-                  Add it to Google Calendar too. The WhatsApp assistant only sees the calendar and could give this slot to someone else.
+                  For a future visit, add it to Google Calendar too: the WhatsApp assistant only sees the calendar and could give this slot to someone else.
                 </p>
               </ActionForm>
             </div>

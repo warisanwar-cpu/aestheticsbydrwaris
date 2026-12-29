@@ -17,10 +17,14 @@ export async function loadReport(days: number) {
   const to = sql`${dayRange(today).end.toISOString()}::timestamptz`;
   const unit = days > 90 ? "week" : "day";
   const bucket = (column: SQL) => sql`date_trunc(${sql.raw(`'${unit}'`)}, (${column}) at time zone 'Asia/Karachi')`;
+  // Columns need fewer, wider steps than a line.
+  const wide = days <= 7 ? "day" : days <= 90 ? "week" : "month";
+  const period = (column: SQL) => sql`date_trunc(${sql.raw(`'${wide}'`)}, (${column}) at time zone 'Asia/Karachi')`;
+  const booked = sql`select distinct patient_id from appointments where patient_id is not null and starts_at >= ${from} and starts_at < ${to}`;
   // Chats that were active in the period, with what Gemini found in them.
   const active = sql`select distinct patient_id from messages where direction = 'in' and sent_at >= ${from} and sent_at < ${to}`;
 
-  const [trend, [totals], outcomes, sources, treatments, topics, interest, hours, [pending], hotLeads] = await Promise.all([
+  const [trend, [totals], outcomes, sources, treatments, topics, interest, hours, [pending], hotLeads, outcomeTrend, bookedTreatments, visitHours, profile] = await Promise.all([
     rows<{ day: string; chats: number; visits: number }>(sql`
       with span as (
         select generate_series(${bucket(from)}, ${bucket(sql`${to} - interval '1 second'`)}, ${sql.raw(`'1 ${unit}'`)}::interval) as d
@@ -52,12 +56,37 @@ export async function loadReport(days: number) {
       from messages where direction = 'in' and sent_at >= ${from} and sent_at < ${to} group by 1, 2`),
     rows<{ n: number }>(sql`
       select count(*)::int as n from patients p left join insights i on i.patient_id = p.id
-      where p.last_message_at is not null and (i.patient_id is null or i.analysed_until < p.last_message_at)`),
+      where (i.patient_id is null and (p.last_message_at is not null or exists (select 1 from appointments a where a.patient_id = p.id)))
+        or i.analysed_until < p.last_message_at or i.stale`),
     rows<{ id: number; name: string | null; phone: string | null; summary: string; total: number }>(sql`
       select p.id, p.name, p.phone, i.summary, (count(*) over ())::int as total
       from patients p join insights i on i.patient_id = p.id
       where i.interest = 'hot' and i.summary is not null and p.stage in ('lead', 'no_show') and p.id in (${active})
       order by p.last_message_at desc limit 10`),
+    rows<{ day: string; came: number; scheduled: number; no_show: number; cancelled: number }>(sql`
+      with span as (
+        select generate_series(${period(from)}, ${period(sql`${to} - interval '1 second'`)}, ${sql.raw(`'1 ${wide}'`)}::interval) as d
+      )
+      select to_char(span.d, 'YYYY-MM-DD') as day,
+        (count(a.id) filter (where a.status in ('arrived', 'visited')))::int as came,
+        (count(a.id) filter (where a.status = 'scheduled'))::int as scheduled,
+        (count(a.id) filter (where a.status = 'no_show'))::int as no_show,
+        (count(a.id) filter (where a.status = 'cancelled'))::int as cancelled
+      from span left join appointments a on ${period(sql`a.starts_at`)} = span.d and a.starts_at >= ${from} and a.starts_at < ${to}
+      group by span.d order by span.d`),
+    rows<Count>(sql`select t as key, count(*)::int as n from insights, unnest(treatments) t where patient_id in (${booked}) group by 1 order by 2 desc, 1 limit 10`),
+    rows<{ weekday: number; slot: number; n: number }>(sql`
+      select extract(isodow from starts_at at time zone 'Asia/Karachi')::int as weekday,
+        floor(extract(hour from starts_at at time zone 'Asia/Karachi') / 2)::int as slot, count(*)::int as n
+      from appointments where status <> 'cancelled' and starts_at >= ${from} and starts_at < ${to} group by 1, 2`),
+    rows<Count & { kind: "gender" | "city" | "age" }>(sql`
+      with people as (select p.*, i.details from patients p left join insights i on i.patient_id = p.id where p.id in (${active} union ${booked}))
+      select 'gender' as kind, gender as key, count(*)::int as n from people where gender is not null group by 2
+      union all select 'city', initcap(trim(city)), count(*)::int from people where city is not null group by 2
+      union all select 'age', k, count(*)::int from (
+        select case when age is not null then (age / 10 * 10)::text || 's' else substring(details->>'ageRange' from '^([1-9]0)s') || 's' end as k from people
+      ) ages where k is not null group by 2
+      order by 3 desc, 2`),
   ]);
-  return { unit, trend, totals, outcomes, sources, treatments, topics, interest, hours, pending: pending.n, hotLeads };
+  return { unit, trend, totals, outcomes, sources, treatments, topics, interest, hours, pending: pending.n, hotLeads, wide, outcomeTrend, bookedTreatments, visitHours, profile };
 }
