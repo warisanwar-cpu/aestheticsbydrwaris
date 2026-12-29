@@ -1,12 +1,16 @@
+import { count, eq } from "drizzle-orm";
 import Image from "next/image";
 import Link from "next/link";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { Nav } from "@/components/nav";
+import { db } from "@/db";
+import { patients } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { logout } from "./actions";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
+  const [waiting] = await db().select({ n: count() }).from(patients).where(eq(patients.needsFollowUp, true));
   return (
     <div className="min-h-dvh md:flex">
       <AutoRefresh />
@@ -14,7 +18,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <Link href="/" className="mb-3 block md:mb-6">
           <Image src="/logo.webp" alt="Dr. Waris Anwar Aesthetics" width={350} height={86} priority unoptimized className="h-auto w-44 md:w-full" />
         </Link>
-        <Nav isAdmin={user.role === "admin"} />
+        <Nav isAdmin={user.role === "admin"} waiting={waiting.n} />
         <div className="mt-3 flex items-center justify-between gap-2 md:mt-auto md:border-t md:border-stone-200 md:pt-4">
           <div className="min-w-0 text-sm">
             <p className="truncate font-medium">{user.name}</p>
@@ -26,7 +30,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </div>
       </aside>
       <main className="min-w-0 flex-1 p-4 md:p-8">
-        <div className="mx-auto max-w-6xl">{children}</div>
+        <div className="mx-auto max-w-[100rem]">{children}</div>
       </main>
     </div>
   );

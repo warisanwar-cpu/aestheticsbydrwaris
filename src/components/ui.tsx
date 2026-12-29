@@ -1,24 +1,35 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { AppointmentStatus, Stage } from "@/db/schema";
+import type { AppointmentStatus, Patient, Stage } from "@/db/schema";
 
 export const stageLabels: Record<Stage, string> = {
   lead: "New lead",
   booked: "Booked",
+  arrived: "At clinic",
   visited: "Visited",
+  no_show: "No-show",
   closed: "Not interested",
 };
 export const statusLabels: Record<AppointmentStatus, string> = {
   scheduled: "Scheduled",
+  arrived: "At clinic",
   visited: "Visited",
   no_show: "No-show",
   cancelled: "Cancelled",
+};
+
+export const sourceLabels: Record<Patient["source"], string> = {
+  whatsapp: "WhatsApp",
+  calendar: "Calendar",
+  walk_in: "Walk-in",
+  manual: "Added by staff",
 };
 
 const tones: Record<Stage | AppointmentStatus, string> = {
   lead: "bg-brand-100 text-brand-700",
   booked: "bg-blue-100 text-blue-800",
   scheduled: "bg-blue-100 text-blue-800",
+  arrived: "bg-violet-100 text-violet-800",
   visited: "bg-green-100 text-green-800",
   no_show: "bg-amber-100 text-amber-900",
   cancelled: "bg-stone-200 text-stone-700",

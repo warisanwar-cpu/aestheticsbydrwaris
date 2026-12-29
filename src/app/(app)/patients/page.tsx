@@ -1,7 +1,7 @@
 import { and, count, desc, eq, ilike, or } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Empty, PageHeader, StageBadge, stageLabels, Tabs } from "@/components/ui";
+import { Empty, PageHeader, sourceLabels, StageBadge, stageLabels, Tabs } from "@/components/ui";
 import { db } from "@/db";
 import { patients, type Stage } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -74,7 +74,7 @@ export default async function PatientsPage({ searchParams }: PageProps<"/patient
           <table className="w-full text-left text-sm">
             <thead className="border-b border-stone-200 text-stone-600">
               <tr>
-                {["Name", "Phone", "Treatment", "Status", "Added"].map((heading) => (
+                {["Name", "Phone", "Treatment", "Source", "Status", "Added"].map((heading) => (
                   <th key={heading} className="px-4 py-3 font-medium">{heading}</th>
                 ))}
               </tr>
@@ -88,6 +88,7 @@ export default async function PatientsPage({ searchParams }: PageProps<"/patient
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap tabular-nums">{formatPhone(p.phone)}</td>
                   <td className="px-4 py-3">{p.treatment ?? "-"}</td>
+                  <td className="px-4 py-3 whitespace-nowrap">{sourceLabels[p.source]}</td>
                   <td className="px-4 py-3"><StageBadge stage={p.stage} /></td>
                   <td className="px-4 py-3 whitespace-nowrap">{formatDate(p.createdAt)}</td>
                 </tr>

@@ -3,18 +3,18 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { AppointmentList } from "@/components/appointment-list";
+import { ChatThread } from "@/components/chat-thread";
 import { PatientFields } from "@/components/patient-fields";
-import { Empty, PageHeader, Section, StageBadge } from "@/components/ui";
+import { PageHeader, Section, sourceLabels, StageBadge } from "@/components/ui";
 import { db } from "@/db";
-import { appointments, messages, notes, patients, users } from "@/db/schema";
+import { appointments, notes, patients, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { formatPhone } from "@/lib/phone";
-import { listAppointments } from "@/lib/queries";
+import { listAppointments, listMessages } from "@/lib/queries";
 import { formatDateTime } from "@/lib/time";
-import { addAppointment, addNote, markFollowedUp, toggleClosed, updatePatient } from "../../actions";
+import { addAppointment, addNote, markArrived, markFollowedUp, toggleClosed, updatePatient } from "../../actions";
 
 export const metadata: Metadata = { title: "Patient" };
-const CHAT_LIMIT = 200;
 
 export default async function PatientPage({ params }: PageProps<"/patients/[id]">) {
   await requireUser();
@@ -31,7 +31,7 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
       .leftJoin(users, eq(users.id, notes.authorId))
       .where(eq(notes.patientId, id))
       .orderBy(desc(notes.createdAt)),
-    db().select().from(messages).where(eq(messages.patientId, id)).orderBy(desc(messages.sentAt), desc(messages.id)).limit(CHAT_LIMIT),
+    listMessages(id),
   ]);
   const closed = patient.stage === "closed";
 
@@ -39,7 +39,14 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
     <>
       <PageHeader title={patient.name ?? "No name yet"}>
         <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm text-stone-600">{sourceLabels[patient.source]}</span>
           <StageBadge stage={patient.stage} />
+          {patient.stage !== "arrived" && (
+            <form action={markArrived}>
+              <input type="hidden" name="id" value={id} />
+              <button className="btn">Patient is here</button>
+            </form>
+          )}
           {patient.phone && (
             <a className="btn" href={`https://wa.me/${patient.phone}`} target="_blank" rel="noreferrer">Open WhatsApp</a>
           )}
@@ -73,7 +80,7 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
 
           <Section title="Appointments">
             <AppointmentList rows={visits} showDate empty="No appointments yet." />
-            <div className="border-t border-stone-200 p-4">
+            <div id="book" className="scroll-mt-4 border-t border-stone-200 p-4">
               <ActionForm action={addAppointment.bind(null, id)} submit="Add appointment">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
@@ -110,23 +117,7 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
         </div>
 
         <Section title="WhatsApp chat">
-          {chat.length === 0 && <Empty>No WhatsApp messages from this number.</Empty>}
-          {/* Rows are newest first; column-reverse opens the chat at the latest message. */}
-          <ul className="flex max-h-[44rem] flex-col-reverse gap-2 overflow-y-auto p-4 empty:hidden">
-            {chat.map((message) => (
-              <li
-                key={message.id}
-                className={`max-w-[85%] rounded-xl px-3 py-2 text-sm ${
-                  message.direction === "in" ? "self-start bg-stone-100" : "self-end bg-brand-50"
-                }`}
-              >
-                <p className="break-words whitespace-pre-wrap">{message.body}</p>
-                <p className="mt-1 text-xs text-stone-600">
-                  {message.direction === "in" ? "Patient" : "Assistant"} · {formatDateTime(message.sentAt)}
-                </p>
-              </li>
-            ))}
-          </ul>
+          <ChatThread messages={chat} className="max-h-[44rem]" />
         </Section>
       </div>
     </>

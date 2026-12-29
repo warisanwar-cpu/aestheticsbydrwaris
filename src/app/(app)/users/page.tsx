@@ -1,6 +1,7 @@
 import { asc } from "drizzle-orm";
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/action-form";
+import { PasswordInput } from "@/components/password-input";
 import { PageHeader, Section } from "@/components/ui";
 import { db } from "@/db";
 import { users } from "@/db/schema";
@@ -43,7 +44,7 @@ export default async function UsersPage() {
                 <details className="mt-2 text-sm">
                   <summary className="cursor-pointer text-stone-600">Change password</summary>
                   <ActionForm action={resetPassword.bind(null, user.id)} submit="Save" className="mt-2 flex flex-wrap items-center gap-2">
-                    <input className="input w-56" name="password" type="password" autoComplete="new-password" minLength={8} placeholder="New password" aria-label={`New password for ${user.name}`} required />
+                    <PasswordInput autoComplete="new-password" minLength={8} placeholder="New password" aria-label={`New password for ${user.name}`} />
                   </ActionForm>
                 </details>
               </li>
@@ -64,7 +65,7 @@ export default async function UsersPage() {
               </div>
               <div>
                 <label className="label" htmlFor="password">Password</label>
-                <input className="input" id="password" name="password" type="password" autoComplete="new-password" minLength={8} required />
+                <PasswordInput id="password" autoComplete="new-password" minLength={8} />
               </div>
               <div>
                 <label className="label" htmlFor="role">Role</label>

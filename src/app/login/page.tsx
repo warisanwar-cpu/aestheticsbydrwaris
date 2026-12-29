@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { redirect } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
+import { PasswordInput } from "@/components/password-input";
 import { getUser } from "@/lib/auth";
 import { login } from "./actions";
 
@@ -21,7 +22,7 @@ export default async function LoginPage() {
           </div>
           <div>
             <label className="label" htmlFor="password">Password</label>
-            <input className="input" id="password" name="password" type="password" autoComplete="current-password" required />
+            <PasswordInput id="password" autoComplete="current-password" />
           </div>
         </ActionForm>
       </div>

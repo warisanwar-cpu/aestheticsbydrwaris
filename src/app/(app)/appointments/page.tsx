@@ -1,4 +1,4 @@
-import { and, eq, gte, lt } from "drizzle-orm";
+import { and, eq, gte, inArray, lt } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AppointmentList } from "@/components/appointment-list";
@@ -24,7 +24,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
       ? await listAppointments(and(gte(appointments.startsAt, range.start), lt(appointments.startsAt, range.end)))
       : view === "upcoming"
         ? await listAppointments(and(scheduled, gte(appointments.startsAt, range.end)))
-        : await listAppointments(and(scheduled, lt(appointments.startsAt, range.start)), "desc");
+        : await listAppointments(and(inArray(appointments.status, ["scheduled", "arrived"]), lt(appointments.startsAt, range.start)), "desc");
 
   const title = { day: formatDate(range.start), upcoming: "After today", unmarked: "Past visits to update" }[view];
 

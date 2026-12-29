@@ -7,7 +7,7 @@ import { Empty, StatusBadge } from "./ui";
 
 export type AppointmentRow = Appointment & { phone: string | null };
 
-function StatusButton({ id, status, label }: { id: number; status: AppointmentStatus; label: string }) {
+export function StatusButton({ id, status, label }: { id: number; status: AppointmentStatus; label: string }) {
   return (
     <form action={setAppointmentStatus}>
       <input type="hidden" name="id" value={id} />
@@ -46,6 +46,7 @@ export function AppointmentList({
             <p className="text-sm text-stone-600">
               {formatPhone(row.phone)}
               {row.treatment && ` · ${row.treatment}`}
+              {row.walkIn && " · Walk-in"}
             </p>
             {row.notes && <p className="mt-0.5 text-sm break-words text-stone-600">{row.notes}</p>}
           </div>
@@ -53,12 +54,15 @@ export function AppointmentList({
           <div className="flex gap-1.5">
             {row.status === "scheduled" ? (
               <>
-                <StatusButton id={row.id} status="visited" label="Visited" />
+                <StatusButton id={row.id} status="arrived" label="Arrived" />
                 <StatusButton id={row.id} status="no_show" label="No-show" />
                 <StatusButton id={row.id} status="cancelled" label="Cancel" />
               </>
             ) : (
-              <StatusButton id={row.id} status="scheduled" label="Undo" />
+              <>
+                {row.status === "arrived" && <StatusButton id={row.id} status="visited" label="Visit done" />}
+                <StatusButton id={row.id} status={row.status === "visited" ? "arrived" : "scheduled"} label="Undo" />
+              </>
             )}
           </div>
         </li>

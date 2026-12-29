@@ -36,10 +36,10 @@ export const patients = pgTable(
     name: text("name"),
     // Digits only, with country code: 923001234567 (same as WhatsApp's wa_id).
     phone: text("phone").unique(),
-    stage: text("stage", { enum: ["lead", "booked", "visited", "closed"] })
+    stage: text("stage", { enum: ["lead", "booked", "arrived", "visited", "no_show", "closed"] })
       .notNull()
       .default("lead"),
-    source: text("source", { enum: ["whatsapp", "calendar", "manual"] })
+    source: text("source", { enum: ["whatsapp", "calendar", "walk_in", "manual"] })
       .notNull()
       .default("manual"),
     treatment: text("treatment"),
@@ -67,10 +67,12 @@ export const appointments = pgTable(
     startsAt: time("starts_at").notNull(),
     endsAt: time("ends_at").notNull(),
     status: text("status", {
-      enum: ["scheduled", "visited", "no_show", "cancelled"],
+      enum: ["scheduled", "arrived", "visited", "no_show", "cancelled"],
     })
       .notNull()
       .default("scheduled"),
+    // Came without a booking.
+    walkIn: boolean("walk_in").notNull().default(false),
     notes: text("notes"),
     createdAt: time("created_at").notNull().defaultNow(),
   },

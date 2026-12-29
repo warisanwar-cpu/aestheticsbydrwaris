@@ -1,6 +1,6 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, asc, eq, gte, lt } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/components/action-form";
@@ -10,7 +10,7 @@ import { destroySession, requireAdmin, requireUser } from "@/lib/auth";
 import { hashPassword } from "@/lib/password.mjs";
 import { normalizePhone } from "@/lib/phone";
 import { refreshStage } from "@/lib/stage";
-import { parseClinicDateTime } from "@/lib/time";
+import { clinicDay, dayRange, parseClinicDateTime } from "@/lib/time";
 
 const text = (data: FormData, key: string) => String(data.get(key) ?? "").trim().slice(0, 5000);
 const id = (data: FormData, key = "id") => {
@@ -45,6 +45,44 @@ function patientFields(data: FormData) {
   };
 }
 
+/** Checks in today's booking, or records a walk-in when there is none. */
+async function checkIn(patientId: number) {
+  const { start, end } = dayRange(clinicDay());
+  await db().transaction(async (tx) => {
+    // Locking the patient stops a double click from adding two walk-ins.
+    const [patient] = await tx.select().from(patients).where(eq(patients.id, patientId)).for("update");
+    if (!patient) return;
+    const today = await tx
+      .select({ id: appointments.id, status: appointments.status })
+      .from(appointments)
+      .where(and(eq(appointments.patientId, patientId), gte(appointments.startsAt, start), lt(appointments.startsAt, end)))
+      .orderBy(asc(appointments.startsAt));
+    if (today.some((row) => row.status === "arrived")) return;
+    const booked = today.find((row) => row.status === "scheduled");
+    if (booked) {
+      await tx.update(appointments).set({ status: "arrived" }).where(eq(appointments.id, booked.id));
+      return;
+    }
+    const now = new Date();
+    await tx.insert(appointments).values({
+      patientId,
+      bookedName: patient.name ?? "Unknown",
+      treatment: patient.treatment,
+      startsAt: now,
+      endsAt: new Date(now.getTime() + 30 * 60_000),
+      status: "arrived",
+      walkIn: true,
+    });
+  });
+  await refreshStage(patientId, { reopen: true });
+}
+
+export async function markArrived(data: FormData) {
+  await requireUser();
+  await checkIn(id(data));
+  refresh();
+}
+
 export async function logout() {
   await destroySession();
   redirect("/login");
@@ -54,14 +92,16 @@ export async function createPatient(_: FormState, data: FormData): Promise<FormS
   await requireUser();
   const { values, error } = patientFields(data);
   if (!values) return { error };
+  const walkIn = data.get("walkIn") === "on";
   const [created] = await db()
     .insert(patients)
-    .values({ ...values, source: "manual" })
+    .values({ ...values, source: walkIn ? "walk_in" : "manual" })
     .onConflictDoNothing({ target: patients.phone })
     .returning({ id: patients.id });
   if (!created) {
     return { error: "A patient with this phone number already exists. Search for it on the Patients page." };
   }
+  if (walkIn) await checkIn(created.id);
   refresh();
   redirect(`/patients/${created.id}`);
 }
