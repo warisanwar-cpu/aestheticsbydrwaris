@@ -16,7 +16,7 @@ export const users = pgTable("users", {
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
-  role: text("role", { enum: ["admin", "staff"] }).notNull().default("staff"),
+  role: text("role", { enum: ["admin", "doctor", "staff"] }).notNull().default("staff"),
   active: boolean("active").notNull().default(true),
   createdAt: time("created_at").notNull().defaultNow(),
 });

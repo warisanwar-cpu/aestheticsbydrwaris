@@ -1,33 +1,36 @@
 "use client";
 
-import { BarChart3, CalendarDays, LayoutDashboard, MessagesSquare, UserCog, Users } from "lucide-react";
+import { BarChart3, CalendarDays, Columns3, LayoutDashboard, MessagesSquare, UserCog, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { seesReports, type Role } from "@/lib/roles";
 
 const groups = [
-  { title: "", items: [{ href: "/", label: "Dashboard", icon: LayoutDashboard }] },
+  { title: "", items: [{ href: "/", label: "Dashboard", icon: LayoutDashboard, color: "bg-brand-500 text-white" }] },
   {
     title: "Patients",
     items: [
-      { href: "/inbox", label: "Inbox", icon: MessagesSquare },
-      { href: "/appointments", label: "Appointments", icon: CalendarDays },
-      { href: "/patients", label: "Patients", icon: Users },
+      { href: "/inbox", label: "Inbox", icon: MessagesSquare, color: "bg-gold text-ink" },
+      { href: "/pipeline", label: "Pipeline", icon: Columns3, color: "bg-teal-600 text-white" },
+      { href: "/appointments", label: "Appointments", icon: CalendarDays, color: "bg-sky text-white" },
+      { href: "/patients", label: "Patients", icon: Users, color: "bg-leaf text-white" },
     ],
   },
-  { title: "Insights", items: [{ href: "/reports", label: "Reports", icon: BarChart3 }] },
 ];
+const reportsGroup = { title: "Insights", items: [{ href: "/reports", label: "Reports", icon: BarChart3, color: "bg-plum text-white" }] };
 // The Google data page (/import) is set up once and left out of the menu on purpose.
-const adminGroup = { title: "Admin", items: [{ href: "/users", label: "Users", icon: UserCog }] };
+const adminGroup = { title: "Admin", items: [{ href: "/users", label: "Users", icon: UserCog, color: "bg-rose-600 text-white" }] };
 
-export function Nav({ isAdmin, waiting, onNavigate }: { isAdmin: boolean; waiting: number; onNavigate: () => void }) {
+export function Nav({ role, waiting, onNavigate }: { role: Role; waiting: number; onNavigate: () => void }) {
   const path = usePathname();
+  const shown = [...groups, ...(seesReports(role) ? [reportsGroup] : []), ...(role === "admin" ? [adminGroup] : [])];
   return (
     <nav className="-mr-2 mt-5 flex-1 space-y-4 overflow-y-auto pr-2">
-      {(isAdmin ? [...groups, adminGroup] : groups).map((group) => (
+      {shown.map((group) => (
         <div key={group.title}>
           {group.title && <p className="mb-1.5 px-3 text-xs font-semibold text-white/60">{group.title}</p>}
           <ul className="space-y-0.5">
-            {group.items.map(({ href, label, icon: Icon }) => {
+            {group.items.map(({ href, label, icon: Icon, color }) => {
               const active = href === "/" ? path === "/" : path.startsWith(href);
               return (
                 <li key={href}>
@@ -36,10 +39,10 @@ export function Nav({ isAdmin, waiting, onNavigate }: { isAdmin: boolean; waitin
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
                     className={`group flex min-h-10 items-center gap-3 rounded-2xl px-2.5 text-sm font-medium transition ${
-                      active ? "bg-white/15 text-white" : "text-white/80 hover:bg-white/10 hover:text-white"
+                      active ? "bg-brand-600 text-white shadow-lg" : "text-white/80 hover:bg-white/10 hover:text-white"
                     }`}
                   >
-                    <span className={`grid size-7 shrink-0 place-items-center rounded-full ${active ? "bg-brand-500 text-white" : "bg-white/10"}`}>
+                    <span className={`grid size-7 shrink-0 place-items-center rounded-full ${active ? "bg-white text-brand-600" : color}`}>
                       <Icon size={15} />
                     </span>
                     <span className="flex-1">{label}</span>

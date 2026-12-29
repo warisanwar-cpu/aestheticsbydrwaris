@@ -5,17 +5,21 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { logout } from "@/app/(app)/actions";
+import { ROLES, type Role } from "@/lib/roles";
 import { Avatar } from "./avatar";
+import { LiveRefresh } from "./live-refresh";
 import { Nav } from "./nav";
 
 /** Dark menu on the left (a drawer on phones) and a bar with the account on top. */
 export function Shell({
   user,
   waiting,
+  version,
   children,
 }: {
-  user: { name: string; isAdmin: boolean };
+  user: { name: string; role: Role };
   waiting: number;
+  version: string;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -30,7 +34,7 @@ export function Shell({
         <Link href="/" onClick={() => setOpen(false)} className="block rounded-2xl bg-white p-3">
           <Image src="/logo.webp" alt="Dr. Waris Anwar Aesthetics" width={350} height={86} priority unoptimized className="h-auto w-full" />
         </Link>
-        <Nav isAdmin={user.isAdmin} waiting={waiting} onNavigate={() => setOpen(false)} />
+        <Nav role={user.role} waiting={waiting} onNavigate={() => setOpen(false)} />
         <button type="button" onClick={() => setOpen(false)} className="mt-3 flex min-h-10 items-center justify-center gap-2 rounded-2xl bg-white/10 text-sm lg:hidden">
           <X size={16} /> Close menu
         </button>
@@ -42,11 +46,12 @@ export function Shell({
             <Menu size={20} />
           </button>
           <p className="min-w-0 flex-1 truncate px-2 text-sm font-semibold lg:px-4">Dr. Waris Anwar Aesthetics</p>
+          <LiveRefresh version={version} />
           <span className="flex items-center gap-2 text-sm">
             <Avatar name={user.name} size="size-9" />
             <span className="hidden leading-tight sm:block">
               <span className="block font-semibold">{user.name}</span>
-              <span className="block text-xs text-muted">{user.isAdmin ? "Admin" : "Staff"}</span>
+              <span className="block text-xs text-muted">{ROLES[user.role].label}</span>
             </span>
           </span>
           <form action={logout}>

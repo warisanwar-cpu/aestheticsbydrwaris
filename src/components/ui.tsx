@@ -2,6 +2,8 @@ import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Appointment, AppointmentStatus, Patient, Stage } from "@/db/schema";
+import { INTERESTS, type Interest } from "@/lib/ai-labels";
+import { ROLES, type Role } from "@/lib/roles";
 
 export const stageLabels: Record<Stage, string> = {
   lead: "New lead",
@@ -37,6 +39,15 @@ const tones: Record<Stage | AppointmentStatus, string> = {
   closed: "bg-ink/8 text-ink",
 };
 
+export const stageTone: Record<Stage, string> = {
+  lead: "tone-orange",
+  booked: "tone-blue",
+  arrived: "tone-violet",
+  visited: "tone-green",
+  no_show: "tone-gold",
+  closed: "tone-grey",
+};
+
 const Badge = ({ tone, children }: { tone: string; children: ReactNode }) => (
   <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${tone}`}>
     {children}
@@ -49,6 +60,20 @@ export const StageBadge = ({ stage }: { stage: Stage }) => (
 export const StatusBadge = ({ status }: { status: AppointmentStatus }) => (
   <Badge tone={tones[status]}>{statusLabels[status]}</Badge>
 );
+
+const roleTones: Record<Role, string> = {
+  admin: "bg-brand-100 text-brand-700",
+  doctor: "bg-violet-100 text-violet-800",
+  staff: "bg-blue-100 text-blue-800",
+};
+export const RoleBadge = ({ role }: { role: Role }) => <Badge tone={roleTones[role]}>{ROLES[role].label}</Badge>;
+
+const interestTones: Record<Interest, string> = {
+  hot: "bg-brand-600 text-white",
+  warm: "bg-gold text-ink",
+  cold: "bg-blue-100 text-blue-800",
+};
+export const InterestBadge = ({ interest }: { interest: Interest }) => <Badge tone={interestTones[interest]}>{INTERESTS[interest]} lead</Badge>;
 
 /** Where a coming booking stands with the confirmation call. */
 export function CallBadge({ visit }: { visit: Pick<Appointment, "status" | "startsAt" | "callResult"> }) {
@@ -98,14 +123,14 @@ const IconBox = ({ icon: Icon, tone }: { icon: LucideIcon; tone: Tone }) => (
   </span>
 );
 
-export function StatTile({ label, value, icon, tone, href }: { label: string; value: string | number; icon: LucideIcon; tone: Tone; href?: string }) {
+export function StatTile({ label, value, icon: Icon, tone, href }: { label: string; value: string | number; icon: LucideIcon; tone: Tone; href?: string }) {
   const body = (
     <>
       <span className="flex items-center justify-between gap-2">
-        <span className="text-sm text-ink/75">{label}</span>
-        <IconBox icon={icon} tone={tone} />
+        <span className="text-sm font-medium">{label}</span>
+        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/25"><Icon size={19} /></span>
       </span>
-      <span className="mt-2 block text-3xl font-bold tracking-tight">{value}</span>
+      <span className="mt-2 block text-4xl font-bold tracking-tight">{value}</span>
     </>
   );
   const shape = `tone-tile block animate-reveal rounded-3xl p-4 sm:p-5 ${toneClass[tone]}`;

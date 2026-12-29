@@ -27,21 +27,28 @@
   --font-sans: var(--font-figtree), system-ui, sans-serif;
 }
 
-/* A section's colour. Cards get a tinted heading and keep a light body. */
-@utility tone-orange { --tone: var(--color-brand-500); }
-@utility tone-gold { --tone: var(--color-gold); }
-@utility tone-blue { --tone: var(--color-sky); }
-@utility tone-green { --tone: var(--color-leaf); }
-@utility tone-violet { --tone: var(--color-plum); }
-@utility tone-grey { --tone: var(--color-ink); }
+/* A section's colour. Cards get a tinted heading, tiles are filled with --tile. */
+@utility tone-orange { --tone: var(--color-brand-500); --tile: #cc4813; }
+@utility tone-gold { --tone: var(--color-gold); --tile: #f6b44f; --on-tile: var(--color-ink); }
+@utility tone-blue { --tone: var(--color-sky); --tile: #2569bf; }
+@utility tone-green { --tone: var(--color-leaf); --tile: #277a42; }
+@utility tone-violet { --tone: var(--color-plum); --tile: #7a4fb5; }
+@utility tone-grey { --tone: var(--color-ink); --tile: #35302d; }
 @utility tone-head {
-  background: linear-gradient(100deg, color-mix(in srgb, var(--tone) 18%, #fff), color-mix(in srgb, var(--tone) 5%, #fff));
+  background: linear-gradient(100deg, color-mix(in srgb, var(--tone) 32%, #fff), color-mix(in srgb, var(--tone) 9%, #fff));
   border-bottom: 1px solid color-mix(in srgb, var(--tone) 24%, transparent);
 }
 @utility tone-tile {
-  background: linear-gradient(150deg, color-mix(in srgb, var(--tone) 18%, #fff), #fff 75%);
-  border: 1px solid color-mix(in srgb, var(--tone) 28%, transparent);
+  @apply tone-solid;
   box-shadow: 0 1px 2px rgb(31 27 25 / 0.05), 0 20px 44px -28px rgb(31 27 25 / 0.3);
+}
+@utility tone-solid {
+  background: linear-gradient(140deg, var(--tile), color-mix(in srgb, var(--tile) 84%, #000));
+  color: var(--on-tile, #fff);
+}
+@utility tone-soft { background: color-mix(in srgb, var(--tone) 9%, #fff); }
+@utility chat-wallpaper {
+  background: radial-gradient(rgb(239 88 36 / 0.13) 1px, transparent 1.5px) 0 0 / 20px 20px, linear-gradient(160deg, #fff4ec, #f3effa);
 }
 @utility dark-panel {
   background: linear-gradient(160deg, #35302d, #171412);

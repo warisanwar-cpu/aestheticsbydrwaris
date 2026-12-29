@@ -2,11 +2,11 @@ import { CalendarCheck, CalendarX, CircleHelp, Clock, Flame, LineChart, MapPin, 
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Bars, BusyHours } from "@/components/charts";
-import { StackedColumns } from "@/components/stacked-columns";
+import { OUTCOMES, StackedColumns } from "@/components/stacked-columns";
 import { TrendChart } from "@/components/trend-chart";
 import { Empty, PageHeader, Section, sourceLabels, StatTile, statusLabels, Tabs } from "@/components/ui";
 import { INTERESTS, TOPICS } from "@/lib/ai-labels";
-import { requireUser } from "@/lib/auth";
+import { requireReports } from "@/lib/auth";
 import { formatPhone } from "@/lib/phone";
 import { loadReport, type Count } from "@/lib/reports";
 
@@ -28,7 +28,7 @@ const sum = (counts: Count[]) => counts.reduce((total, row) => total + row.n, 0)
 const percent = (part: number, whole: number) => (whole ? `${Math.round((part / whole) * 100)}%` : "-");
 
 export default async function ReportsPage({ searchParams }: PageProps<"/reports">) {
-  await requireUser();
+  await requireReports();
   const { days } = await searchParams;
   const range = RANGES.find((option) => String(option.days) === days) ?? RANGES[1];
   const report = await loadReport(range.days);
@@ -120,8 +120,10 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         <div className="min-w-0 lg:col-span-2">
           <Section title={`Appointments per ${report.wide}: who came`} icon={CalendarCheck} tone="green">
             <StackedColumns
+              series={OUTCOMES}
+              empty="No appointments in this period."
               heading={report.wide === "month" ? "Month" : report.wide === "week" ? "Week starting" : "Day"}
-              points={report.outcomeTrend.map(({ day, ...counts }) => ({ label: (report.wide === "month" ? shortMonth : shortDay).format(new Date(day)), ...counts }))}
+              points={report.outcomeTrend.map(({ day, ...counts }) => ({ counts, label: (report.wide === "month" ? shortMonth : shortDay).format(new Date(day)) }))}
             />
           </Section>
         </div>

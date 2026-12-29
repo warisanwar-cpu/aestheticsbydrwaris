@@ -8,9 +8,9 @@ import { INTERESTS, TOPICS, TREATMENTS, type Interest, type Topic } from "./ai-l
 // A different model from the WhatsApp assistant's, because Google counts rate
 // limits per model and this work must never slow down replies to patients.
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
-const TICK_MS = 60_000;
-const PER_TICK = 20;
-const QUIET_MS = 5 * 60_000; // Wait until the conversation pauses.
+const TICK_MS = 30_000;
+const PER_TICK = 10;
+const QUIET_MS = 2 * 60_000; // Wait until the conversation pauses.
 const MAX_MESSAGES = 60;
 
 const INSTRUCTIONS = `You analyse a patient's WhatsApp chat with the assistant of an aesthetics clinic in Lahore, and their bookings, for the clinic's staff. Either part may be missing. Patients write in English or Roman Urdu.

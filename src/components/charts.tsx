@@ -2,7 +2,7 @@ import { Empty } from "./ui";
 
 const share = (n: number, total: number) => `${Math.round((n / total) * 100)}%`;
 
-/** Horizontal bars, every value labelled. `total` turns the hover text into a share of it. */
+/** Horizontal bars in the colour of their section, every value labelled. `total` turns the hover text into a share of it. */
 export function Bars({ items, total, unit, empty }: { items: { label: string; n: number }[]; total: number; unit: string; empty: string }) {
   const max = Math.max(...items.map((item) => item.n), 0);
   if (!max) return <Empty>{empty}</Empty>;
@@ -18,7 +18,7 @@ export function Bars({ items, total, unit, empty }: { items: { label: string; n:
           <span className="flex items-center gap-2">
             <span className="flex min-w-0 flex-1 items-center gap-2">
               <span
-                className="h-4 rounded-r bg-brand-500 group-hover:bg-brand-600"
+                className="h-4 rounded-r bg-(--tone,var(--color-brand-500)) group-hover:brightness-90"
                 style={{ width: `max(${n ? 2 : 0}px, calc((100% - 3rem) * ${n / max}))` }}
               />
               <span className="font-medium tabular-nums">{n.toLocaleString("en")}</span>

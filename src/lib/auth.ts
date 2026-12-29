@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { db } from "@/db";
 import { sessions, users } from "@/db/schema";
+import { seesReports } from "./roles";
 
 const COOKIE = "crm_session";
 const SESSION_DAYS = 7;
@@ -53,6 +54,12 @@ export const getUser = cache(async () => {
 /** Call in every page and server action that touches patient data. */
 export async function requireUser() {
   return (await getUser()) ?? redirect("/login");
+}
+
+export async function requireReports() {
+  const user = await requireUser();
+  if (!seesReports(user.role)) redirect("/");
+  return user;
 }
 
 export async function requireAdmin() {

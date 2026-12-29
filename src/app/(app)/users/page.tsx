@@ -1,15 +1,20 @@
 import { asc } from "drizzle-orm";
 import { UserPlus, Users } from "lucide-react";
 import type { Metadata } from "next";
+import { Avatar } from "@/components/avatar";
 import { ActionForm } from "@/components/action-form";
 import { PasswordInput } from "@/components/password-input";
-import { PageHeader, Section } from "@/components/ui";
+import { PageHeader, RoleBadge, Section } from "@/components/ui";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
-import { createUser, resetPassword, setUserActive } from "../actions";
+import { ROLES, type Role } from "@/lib/roles";
+import { createUser, resetPassword, setUserActive, setUserRole } from "../actions";
 
 export const metadata: Metadata = { title: "Users" };
+
+const roleList = Object.entries(ROLES) as [Role, (typeof ROLES)[Role]][];
+const roleOptions = roleList.toReversed().map(([role, { label }]) => <option key={role} value={role}>{label}</option>);
 
 export default async function UsersPage() {
   const admin = await requireAdmin();
@@ -26,14 +31,16 @@ export default async function UsersPage() {
           <ul className="divide-y divide-line">
             {rows.map((user) => (
               <li key={user.id} className="px-4 py-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <Avatar name={user.name} />
                   <div className="min-w-0">
                     <p className="font-medium">
                       {user.name}
                       {!user.active && <span className="ml-2 text-xs text-red-700">Blocked</span>}
                     </p>
-                    <p className="text-sm break-all text-muted">{user.email} · {user.role === "admin" ? "Admin" : "Staff"}</p>
+                    <p className="text-sm break-all text-muted">{user.email}</p>
                   </div>
+                  <span className="ml-auto"><RoleBadge role={user.role} /></span>
                   {user.id !== admin.id && (
                     <form action={setUserActive}>
                       <input type="hidden" name="id" value={user.id} />
@@ -42,6 +49,16 @@ export default async function UsersPage() {
                     </form>
                   )}
                 </div>
+                {user.id !== admin.id && (
+                  <details className="mt-2 text-sm">
+                    <summary className="text-muted">Change role</summary>
+                    <form action={setUserRole} className="mt-2 flex flex-wrap items-center gap-2">
+                      <input type="hidden" name="id" value={user.id} />
+                      <select key={user.role} className="input w-auto" name="role" defaultValue={user.role} aria-label={`Role of ${user.name}`}>{roleOptions}</select>
+                      <button className="btn">Save role</button>
+                    </form>
+                  </details>
+                )}
                 <details className="mt-2 text-sm">
                   <summary className="cursor-pointer text-muted">Change password</summary>
                   <ActionForm action={resetPassword.bind(null, user.id)} submit="Save" className="mt-2 flex flex-wrap items-center gap-2">
@@ -71,11 +88,18 @@ export default async function UsersPage() {
               <div>
                 <label className="label" htmlFor="role">Role</label>
                 <select className="input" id="role" name="role" defaultValue="staff">
-                  <option value="staff">Staff: patients and appointments</option>
-                  <option value="admin">Admin: everything, including users</option>
+                  {roleOptions}
                 </select>
               </div>
             </ActionForm>
+            <dl className="mt-5 space-y-3 border-t border-line pt-4 text-sm">
+              {roleList.map(([role, { access }]) => (
+                <div key={role}>
+                  <dt><RoleBadge role={role} /></dt>
+                  <dd className="mt-1 text-muted">{access}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
         </Section>
       </div>

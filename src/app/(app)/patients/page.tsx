@@ -74,7 +74,7 @@ export default async function PatientsPage({ searchParams }: PageProps<"/patient
           <Empty>No patients found.</Empty>
         ) : (
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-line text-muted">
+            <thead className="border-b border-line bg-gradient-to-r from-leaf/20 to-leaf/5">
               <tr>
                 {["Name", "Phone", "Treatment", "Source", "Status", "Added"].map((heading) => (
                   <th key={heading} className="px-4 py-3 font-medium">{heading}</th>
@@ -85,7 +85,7 @@ export default async function PatientsPage({ searchParams }: PageProps<"/patient
               {rows.map((p) => (
                 <tr key={p.id} className="hover:bg-brand-50">
                   <td className="px-4 py-3">
-                    <Link href={`/patients/${p.id}`} className="inline-flex items-center gap-3 font-semibold hover:text-brand-600 hover:underline"><Avatar name={p.name} size="size-9" />{p.name ?? "No name yet"}</Link>
+                    <Link href={`/patients/${p.id}`} className="inline-flex items-center gap-3 font-semibold hover:text-brand-600 hover:underline"><Avatar name={p.name} seed={p.phone} size="size-9" />{p.name ?? "No name yet"}</Link>
                     {p.needsFollowUp && <span className="ml-2 text-xs font-medium whitespace-nowrap text-brand-600">Waiting for reply</span>}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap tabular-nums">{formatPhone(p.phone)}</td>

@@ -1,0 +1,9 @@
+export const ROLES = {
+  admin: { label: "Admin", access: "Everything, including reports, users and Google data" },
+  doctor: { label: "Doctor", access: "Patients, chats, appointments and reports" },
+  staff: { label: "Staff", access: "Patients, chats, appointments and confirmation calls. No reports" },
+} as const;
+
+export type Role = keyof typeof ROLES;
+
+export const seesReports = (role: Role) => role !== "staff";

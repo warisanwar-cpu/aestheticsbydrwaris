@@ -9,7 +9,9 @@ import { googleConfigured, googleFetch, GoogleError } from "./google";
 import { importChats } from "./import-chats";
 import { normalizePhone } from "./phone";
 
-const EVERY_MS = 60_000;
+// Three small requests per round stay far below Google's limits.
+const EVERY_MS = 10_000;
+const AFTER_ERROR_MS = 60_000;
 const IMAGE_FOLDER = process.env.GOOGLE_DRIVE_FOLDER || "Dr Waris Anwar Chat Images";
 type Account = typeof googleAccount.$inferSelect;
 
@@ -38,7 +40,8 @@ async function syncSheet(account: Account) {
     from = 2;
     ({ header, rows } = await read(from));
   }
-  if (!rows.length) return;
+  // Only the last known row came back: nothing new.
+  if (!rows.length || (from > 2 && rows.length === 1)) return;
   const sheet = readChatRows(header, rows);
   if ("error" in sheet) throw new Error(sheet.error);
   if (sheet.chats.length) await importChats(sheet.chats);
@@ -151,9 +154,11 @@ async function addImage(phone: string, fileId: string, sentAt: Date) {
   });
 }
 
+/** Returns false when a source could not be read. */
 async function runSync() {
   const [account] = await db().select().from(googleAccount).where(eq(googleAccount.id, 1));
-  if (!account) return;
+  if (!account) return true;
+  let ok = true;
   const status: SyncStatus = { ...account.status };
   // One source failing must not stop the others.
   for (const [name, sync] of [["sheet", syncSheet], ["calendar", syncCalendar], ["drive", syncDrive]] as const) {
@@ -163,10 +168,12 @@ async function runSync() {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       console.error(`Google ${name} sync failed:`, message);
+      ok = false;
       status[name] = { at: account.status[name]?.at, error: message.slice(0, 300) };
     }
   }
   await save({ status });
+  return ok;
 }
 
 const STALE_MS = 60 * 60_000;
@@ -181,7 +188,7 @@ export async function syncIsStale() {
   });
 }
 
-let running: Promise<void> | null = null;
+let running: Promise<boolean> | null = null;
 /** Joins a sync that is already under way instead of starting a second one. */
 export function syncGoogle() {
   running ??= runSync().finally(() => (running = null));
@@ -194,8 +201,11 @@ export function startGoogleWorker() {
   if (state.crmGoogle) return;
   state.crmGoogle = true;
   const tick = async () => {
-    await syncGoogle().catch((err) => console.error("Google sync failed:", err));
-    setTimeout(tick, EVERY_MS).unref();
+    const ok = await syncGoogle().catch((err) => {
+      console.error("Google sync failed:", err);
+      return false;
+    });
+    setTimeout(tick, ok ? EVERY_MS : AFTER_ERROR_MS).unref();
   };
   setTimeout(tick, 3000).unref();
 }

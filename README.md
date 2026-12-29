@@ -37,7 +37,7 @@ After editing `src/db/schema.ts`, run `npm run db:generate` and commit the new m
 
 ## Connect Google (recommended)
 
-The CRM can read what the WhatsApp workflow already saves, without changing n8n: chats from the Google Sheet, bookings from Google Calendar and photos from the Drive folder "Dr Waris Anwar Chat Images" (`GOOGLE_DRIVE_FOLDER` changes the name). Access is read-only and syncs every minute.
+The CRM can read what the WhatsApp workflow already saves, without changing n8n: chats from the Google Sheet, bookings from Google Calendar and photos from the Drive folder "Dr Waris Anwar Chat Images" (`GOOGLE_DRIVE_FOLDER` changes the name). Access is read-only and syncs every 10 seconds. Open pages update by themselves within a few seconds of a change.
 
 1. In Google Cloud, open the OAuth client and add `https://your-crm-domain/api/google/callback` under **Authorized redirect URIs**.
 2. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_SHEET_ID` and `GOOGLE_CALENDAR_ID`.
@@ -67,7 +67,7 @@ If the CRM is down, WhatsApp replies continue.
 
 ## AI analysis
 
-While the app runs, it sends chats that have been quiet for 5 minutes, and booking notes, to Gemini. It returns a summary, treatments, topics, interest level and stated details such as name, gender, age, city and concern. Empty patient fields are filled from this; anything staff typed is kept. The CRM's own name and phone fields are not sent, but anything a patient typed in the chat is. Set `GEMINI_MODEL` to use another model.
+While the app runs, it sends chats that have been quiet for 2 minutes, and booking notes, to Gemini. It returns a summary, treatments, topics, interest level and stated details such as name, gender, age, city and concern. Empty patient fields are filled from this; anything staff typed is kept. The CRM's own name and phone fields are not sent, but anything a patient typed in the chat is. Set `GEMINI_MODEL` to use another model.
 
 ## How data is matched
 
@@ -75,3 +75,11 @@ While the app runs, it sends chats that have been quiet for 5 minutes, and booki
 - Calendar titles are read as `Name | Phone | Treatment`. Events without a readable phone number still appear under Appointments, without a patient page.
 - "Waiting for reply" is set when the assistant promises a human will respond, or when a patient sends media.
 - Changes in the CRM are not written back to Google Calendar.
+
+## Roles
+
+Admins add users and choose their role on the Users page.
+
+- Admin: everything, including reports, users and Google data.
+- Doctor: patients, chats, appointments and reports.
+- Staff: patients, chats, appointments and confirmation calls. No reports.

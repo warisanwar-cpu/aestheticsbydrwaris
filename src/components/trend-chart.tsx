@@ -80,6 +80,9 @@ export function TrendChart({ points, heading }: { points: Point[]; heading: stri
           {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={HEIGHT - PAD.bottom} stroke="#a8a29e" />}
           {SERIES.map((s) => (
             <g key={s.key}>
+              {points.length > 1 && (
+                <path fill={s.color} opacity={0.1} d={`M${x(0)},${y(0)} ${points.map((p, i) => `L${x(i)},${y(p[s.key])}`).join(" ")} L${x(points.length - 1)},${y(0)} Z`} />
+              )}
               <polyline fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" points={points.map((p, i) => `${x(i)},${y(p[s.key])}`).join(" ")} />
               {(hover !== null || points.length === 1) && (
                 <circle cx={x(hover ?? 0)} cy={y(points[hover ?? 0][s.key])} r={4} fill={s.color} stroke="white" strokeWidth={2} />

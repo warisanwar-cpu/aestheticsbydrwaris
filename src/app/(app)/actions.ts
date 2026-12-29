@@ -243,6 +243,7 @@ export async function saveVisit(visitId: number, _: FormState, data: FormData): 
 }
 
 const MIN_PASSWORD = 8;
+const roleOf = (data: FormData) => users.role.enumValues.find((value) => value === data.get("role")) ?? "staff";
 
 export async function createUser(_: FormState, data: FormData): Promise<FormState> {
   await requireAdmin();
@@ -257,13 +258,22 @@ export async function createUser(_: FormState, data: FormData): Promise<FormStat
       name,
       email,
       passwordHash: await hashPassword(password),
-      role: data.get("role") === "admin" ? "admin" : "staff",
+      role: roleOf(data),
     })
     .onConflictDoNothing({ target: users.email })
     .returning({ id: users.id });
   if (!created) return { error: "This email already has an account" };
   refresh();
   return { success: `${name} can now sign in` };
+}
+
+export async function setUserRole(data: FormData) {
+  const admin = await requireAdmin();
+  const userId = id(data);
+  // Admins cannot demote themselves, so one admin always remains.
+  if (userId === admin.id) return;
+  await db().update(users).set({ role: roleOf(data) }).where(eq(users.id, userId));
+  refresh();
 }
 
 export async function setUserActive(data: FormData) {

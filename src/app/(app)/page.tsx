@@ -2,6 +2,7 @@ import { CalendarDays, CircleCheck, MessagesSquare, PhoneCall, UserPlus } from "
 import { and, count, eq, gte, inArray, lt } from "drizzle-orm";
 import Link from "next/link";
 import { AppointmentList } from "@/components/appointment-list";
+import { ClinicCharts, StaffCharts } from "@/components/dashboard-charts";
 import { Pipeline } from "@/components/pipeline";
 import { Section, StatTile } from "@/components/ui";
 import { db } from "@/db";
@@ -9,6 +10,8 @@ import { appointments, patients } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { syncIsStale } from "@/lib/google-sync";
 import { listAppointments, toCall } from "@/lib/queries";
+import { countHotLeads } from "@/lib/reports";
+import { seesReports } from "@/lib/roles";
 import { clinicDay, dayRange, formatDate, greeting } from "@/lib/time";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -19,7 +22,7 @@ export default async function Dashboard() {
   const today = dayRange(day);
   const monthStart = dayRange(`${day.slice(0, 8)}01`).start;
 
-  const [todayRows, [newToday], [waiting], [visits], [unmarked], calls, [callCount]] = await Promise.all([
+  const [todayRows, [newToday], [waiting], [visits], [unmarked], calls, [callCount], hotLeads] = await Promise.all([
     listAppointments(and(gte(appointments.startsAt, today.start), lt(appointments.startsAt, today.end))),
     db().select({ n: count() }).from(patients).where(gte(patients.createdAt, today.start)),
     db().select({ n: count() }).from(patients).where(eq(patients.needsFollowUp, true)),
@@ -27,6 +30,7 @@ export default async function Dashboard() {
     db().select({ n: count() }).from(appointments).where(and(inArray(appointments.status, ["scheduled", "arrived"]), lt(appointments.startsAt, today.start))),
     listAppointments(toCall(), "asc", 5),
     db().select({ n: count() }).from(appointments).where(toCall()),
+    countHotLeads(),
   ]);
 
   const now = new Date();
@@ -49,7 +53,8 @@ export default async function Dashboard() {
             <p className="text-sm font-semibold text-gold">{formatDate(now)}</p>
             <h1 className="mt-1 text-3xl font-bold tracking-tight break-words sm:text-4xl">{greeting(now)}, {user.name}</h1>
             <p className="mt-2 text-white/85">
-              {plural(visitsToday, "visit")} today, {plural(waiting.n, "patient")} waiting for a reply.
+              {plural(visitsToday, "visit")} today, {plural(callCount.n, "booking")} to confirm by phone, {plural(waiting.n, "patient")} waiting for a reply.
+              {hotLeads > 0 && ` ${plural(hotLeads, "interested patient")} not booked yet.`}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -79,6 +84,8 @@ export default async function Dashboard() {
         </p>
       )}
 
+      {seesReports(user.role) ? <ClinicCharts /> : <StaffCharts today={todayRows.map((row) => row.status)} />}
+
       {calls.length > 0 && (
         <Section
           title={`Call to confirm (${callCount.n})`}
@@ -93,6 +100,7 @@ export default async function Dashboard() {
       <h2 className="mt-8 mb-3 flex items-center gap-2.5 text-xl font-bold tracking-tight">
         <span aria-hidden className="h-5 w-1.5 rounded-full bg-gradient-to-b from-brand-500 to-gold" />
         Patient pipeline
+        <Link href="/pipeline" className="ml-auto text-sm font-semibold text-brand-700 hover:underline">Full view</Link>
       </h2>
       <Pipeline />
 

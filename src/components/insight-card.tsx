@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { insights, type PatientDetails } from "@/db/schema";
-import { INTERESTS } from "@/lib/ai-labels";
+import { InterestBadge } from "./ui";
 
 const labels: Record<keyof PatientDetails, string> = {
   gender: "Gender",
@@ -21,11 +21,13 @@ export async function InsightCard({ patientId }: { patientId: number }) {
     return value ? [[label, value]] : [];
   });
   return (
-    <div className="border-b border-line bg-brand-50 px-4 py-3 text-sm">
+    <div className="border-b border-line bg-gradient-to-r from-brand-50 to-violet-50 px-4 py-3 text-sm">
       <p><span className="font-semibold">AI summary:</span> {insight.summary}</p>
-      <p className="mt-1 text-muted">
-        {insight.interest && `Interest: ${INTERESTS[insight.interest]}`}
-        {insight.treatments.length > 0 && ` · ${insight.treatments.join(", ")}`}
+      <p className="mt-2 flex flex-wrap gap-1.5">
+        {insight.interest && <InterestBadge interest={insight.interest} />}
+        {insight.treatments.map((name) => (
+          <span key={name} className="rounded-full bg-violet-100 px-2.5 py-0.5 text-xs font-medium text-violet-800">{name}</span>
+        ))}
       </p>
       {details.length > 0 && (
         <dl className="mt-2 flex flex-wrap gap-1.5">
