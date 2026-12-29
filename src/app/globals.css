@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+/* Orange sampled from the clinic logo (#EF5824). 600 is darker so white text
+   on buttons and orange text on white stay readable. */
+@theme inline {
+  --color-brand-50: #fff5f1;
+  --color-brand-100: #ffe6dc;
+  --color-brand-500: #ef5824;
+  --color-brand-600: #cf4412;
+  --color-brand-700: #a9360d;
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-stone-50 text-stone-900;
+  }
+  button:not(:disabled) {
+    @apply cursor-pointer;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-500;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-stone-200 bg-white;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-60;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60;
+  }
+  .input {
+    @apply w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm;
+  }
+  .label {
+    @apply mb-1 block text-sm font-medium text-stone-700;
+  }
+}

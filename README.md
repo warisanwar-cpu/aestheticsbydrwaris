@@ -1,0 +1,60 @@
+# Dr. Waris Anwar Aesthetics CRM
+
+Patient management for clinic visits. WhatsApp chats and Google Calendar bookings arrive from n8n; staff track visits, notes and follow-ups here.
+
+Built with Next.js, Postgres (Drizzle) and Tailwind. Times are always Pakistan time.
+
+## Run locally
+
+Needs Node 22 or newer.
+
+```bash
+npm install
+cp .env.example .env     # then edit the values
+npm run db:local         # keep open: local Postgres on port 5433
+npm run db:migrate       # in a second terminal: tables and first admin
+npm run dev              # http://localhost:3000
+```
+
+Checks: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`.
+After editing `src/db/schema.ts`, run `npm run db:generate` and commit the new migration.
+
+## Deploy on Railway
+
+1. In the project that runs n8n: **Add > GitHub Repo** and choose this repository.
+2. Set these variables on the new service:
+
+   | Variable | Value |
+   | --- | --- |
+   | `DATABASE_URL` | `postgresql://${{Postgres.PGUSER}}:${{Postgres.PGPASSWORD}}@${{Postgres.PGHOST}}:${{Postgres.PGPORT}}/waris_crm` |
+   | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | The first admin's login |
+   | `CRM_WEBHOOK_SECRET` | A long random value |
+
+3. Deploy, then **Settings > Networking > Generate Domain**.
+
+Each deploy runs `npm run db:migrate` first. It creates the `waris_crm` database if it is missing and refuses to run against n8n's own database.
+
+## Connect n8n
+
+1. In n8n create a **Header Auth** credential. Name: `x-crm-secret`. Value: the same as `CRM_WEBHOOK_SECRET`.
+2. Build files that contain your real ids (saved in `n8n/ready`, which is not in git):
+
+   ```bash
+   node scripts/n8n-build.mjs "path/to/My workflow.json" https://your-crm-domain
+   ```
+
+3. **Chats:** open the live WhatsApp workflow and paste the contents of `1-chat-nodes.json` onto the canvas. Select the Header Auth credential in both nodes, then connect:
+   - `AI Agent` to `CRM Log Chat`
+   - `Send Image Reply` to `CRM Log Media`
+   - `Is Image?` **false** output to `CRM Log Media` (voice notes and documents)
+4. **Bookings:** import `2-calendar-sync.json` as a new workflow, select credentials, activate it.
+5. **Old data:** import `3-import-old-data.json`, select credentials, run it once. Running it again does not create duplicates.
+
+If the CRM is down, WhatsApp replies continue.
+
+## How data is matched
+
+- Patients are matched by phone number. A booking made with a different number from the WhatsApp one creates a second patient.
+- Calendar titles are read as `Name | Phone | Treatment`. Events without a readable phone number still appear under Appointments, without a patient page.
+- "Waiting for reply" is set when the assistant promises a human will respond, or when a patient sends media.
+- Changes in the CRM are not written back to Google Calendar.

@@ -1,0 +1,51 @@
+{
+  "nodes": [
+    {
+      "id": "crm-log-chat",
+      "name": "CRM Log Chat",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR-CRM-DOMAIN/api/webhooks/chat",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ waId: $('WhatsApp Trigger').item.json.contacts?.[0]?.wa_id, name: $('WhatsApp Trigger').item.json.contacts?.[0]?.profile?.name, messageId: $('WhatsApp Trigger').item.json.messages?.[0]?.id, timestamp: $('WhatsApp Trigger').item.json.messages?.[0]?.timestamp, type: $('WhatsApp Trigger').item.json.messages?.[0]?.type, text: $('WhatsApp Trigger').item.json.messages?.[0]?.text?.body, reply: $('AI Agent').item.json.output }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "crm-log-media",
+      "name": "CRM Log Media",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR-CRM-DOMAIN/api/webhooks/chat",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ waId: $('WhatsApp Trigger').item.json.contacts?.[0]?.wa_id, name: $('WhatsApp Trigger').item.json.contacts?.[0]?.profile?.name, messageId: $('WhatsApp Trigger').item.json.messages?.[0]?.id, timestamp: $('WhatsApp Trigger').item.json.messages?.[0]?.timestamp, type: $('WhatsApp Trigger').item.json.messages?.[0]?.type, text: $('WhatsApp Trigger').item.json.messages?.[0]?.type === 'image' ? '[Image received]' + ($('WhatsApp Trigger').item.json.messages?.[0].image?.caption ? ' Caption: ' + $('WhatsApp Trigger').item.json.messages?.[0].image.caption : '') : '', reply: $('WhatsApp Trigger').item.json.messages?.[0]?.type === 'image' ? 'Thank you. Our team will get in touch with you shortly.' : '' }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {}
+}

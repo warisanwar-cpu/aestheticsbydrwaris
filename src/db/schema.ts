@@ -1,0 +1,119 @@
+import {
+  boolean,
+  index,
+  integer,
+  pgTable,
+  serial,
+  text,
+  timestamp,
+} from "drizzle-orm/pg-core";
+
+const time = (name: string) => timestamp(name, { withTimezone: true });
+
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  role: text("role", { enum: ["admin", "staff"] }).notNull().default("staff"),
+  active: boolean("active").notNull().default(true),
+  createdAt: time("created_at").notNull().defaultNow(),
+});
+
+export const sessions = pgTable("sessions", {
+  // SHA-256 of the cookie token, so a database leak does not leak logins.
+  id: text("id").primaryKey(),
+  userId: integer("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: time("expires_at").notNull(),
+});
+
+export const patients = pgTable(
+  "patients",
+  {
+    id: serial("id").primaryKey(),
+    name: text("name"),
+    // Digits only, with country code: 923001234567 (same as WhatsApp's wa_id).
+    phone: text("phone").unique(),
+    stage: text("stage", { enum: ["lead", "booked", "visited", "closed"] })
+      .notNull()
+      .default("lead"),
+    source: text("source", { enum: ["whatsapp", "calendar", "manual"] })
+      .notNull()
+      .default("manual"),
+    treatment: text("treatment"),
+    gender: text("gender"),
+    age: integer("age"),
+    needsFollowUp: boolean("needs_follow_up").notNull().default(false),
+    lastMessageAt: time("last_message_at"),
+    createdAt: time("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("patients_created_idx").on(t.createdAt)],
+);
+
+export const appointments = pgTable(
+  "appointments",
+  {
+    id: serial("id").primaryKey(),
+    // Null when a calendar event has no readable phone number.
+    patientId: integer("patient_id").references(() => patients.id, {
+      onDelete: "cascade",
+    }),
+    googleEventId: text("google_event_id").unique(),
+    // Name given for this booking; may differ from the patient's own name.
+    bookedName: text("booked_name").notNull(),
+    treatment: text("treatment"),
+    startsAt: time("starts_at").notNull(),
+    endsAt: time("ends_at").notNull(),
+    status: text("status", {
+      enum: ["scheduled", "visited", "no_show", "cancelled"],
+    })
+      .notNull()
+      .default("scheduled"),
+    notes: text("notes"),
+    createdAt: time("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("appointments_starts_idx").on(t.startsAt),
+    index("appointments_patient_idx").on(t.patientId),
+  ],
+);
+
+export const messages = pgTable(
+  "messages",
+  {
+    id: serial("id").primaryKey(),
+    patientId: integer("patient_id")
+      .notNull()
+      .references(() => patients.id, { onDelete: "cascade" }),
+    direction: text("direction", { enum: ["in", "out"] }).notNull(),
+    type: text("type").notNull().default("text"),
+    body: text("body").notNull(),
+    // WhatsApp message id, used to ignore retries.
+    externalId: text("external_id").unique(),
+    sentAt: time("sent_at").notNull(),
+  },
+  (t) => [index("messages_patient_idx").on(t.patientId, t.sentAt)],
+);
+
+export const notes = pgTable(
+  "notes",
+  {
+    id: serial("id").primaryKey(),
+    patientId: integer("patient_id")
+      .notNull()
+      .references(() => patients.id, { onDelete: "cascade" }),
+    authorId: integer("author_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    body: text("body").notNull(),
+    createdAt: time("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("notes_patient_idx").on(t.patientId)],
+);
+
+export type Patient = typeof patients.$inferSelect;
+export type Appointment = typeof appointments.$inferSelect;
+export type Stage = Patient["stage"];
+export type AppointmentStatus = Appointment["status"];
