@@ -3,6 +3,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { messages, patients } from "@/db/schema";
 import type { SheetChat } from "./chat-sheet";
+import { wantsFollowUp } from "./follow-up";
 
 const CHUNK = 500;
 const DUPLICATE_WINDOW_MS = 2 * 60_000;
@@ -23,6 +24,8 @@ export async function importChats(chats: SheetChat[]) {
   }
 
   return db().transaction(async (tx) => {
+    // One import at a time, also while two versions run during a deploy.
+    await tx.execute(sql`select pg_advisory_xact_lock(7301)`);
     const ids = new Map<string, number>();
     for (const part of chunks([...range])) {
       const rows = await tx
@@ -81,6 +84,8 @@ export async function importChats(chats: SheetChat[]) {
           }),
         );
     }
+    const waiting = [...new Set(fresh.filter(wantsFollowUp).map((chat) => ids.get(chat.phone)!))];
+    if (waiting.length) await tx.update(patients).set({ needsFollowUp: true }).where(inArray(patients.id, waiting));
     return { added: fresh.length, duplicates: chats.length - fresh.length, patients: ids.size };
   });
 }

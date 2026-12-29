@@ -1,12 +1,10 @@
-import { and, between, eq, sql } from "drizzle-orm";
+import { and, between, eq, like, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { messages, patients } from "@/db/schema";
+import { wantsFollowUp } from "@/lib/follow-up";
 import { normalizePhone } from "@/lib/phone";
 import { asText, readObject, rejectWebhook } from "@/lib/webhook";
 
-// Phrases the WhatsApp assistant uses when it promises a human will reply.
-const HANDOVER = /connect you with our team|our team will get in touch/i;
-const FOLLOW_UP_WINDOW_MS = 3 * 86_400_000;
 const DUPLICATE_WINDOW_MS = 2 * 60_000;
 
 function parseTime(value: string): Date {
@@ -32,9 +30,7 @@ export async function POST(request: Request) {
   const reply = asText(body.reply);
   const sentAt = parseTime(asText(body.timestamp));
   const sentAtIso = sentAt.toISOString();
-  const needsFollowUp =
-    (type !== "text" || HANDOVER.test(reply)) &&
-    Date.now() - sentAt.getTime() < FOLLOW_UP_WINDOW_MS;
+  const needsFollowUp = wantsFollowUp({ type, reply, sentAt });
 
   const result = await db().transaction(async (tx) => {
     const [patient] = await tx
@@ -54,7 +50,7 @@ export async function POST(request: Request) {
       })
       .returning({ id: patients.id });
 
-    // A sheet import can overlap with messages already received live.
+    // The same message can arrive both live and from the sheet.
     const [existing] = await tx
       .select({ id: messages.id })
       .from(messages)
@@ -68,7 +64,7 @@ export async function POST(request: Request) {
             new Date(sentAt.getTime() - DUPLICATE_WINDOW_MS),
             new Date(sentAt.getTime() + DUPLICATE_WINDOW_MS),
           ),
-          body.imported === true ? undefined : eq(messages.externalId, messageId),
+          body.imported === true ? undefined : or(eq(messages.externalId, messageId), like(messages.externalId, "sheet-%")),
         ),
       )
       .limit(1);

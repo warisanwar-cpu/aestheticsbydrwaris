@@ -21,8 +21,12 @@ export function parseSheetTime(value: string): Date | null {
 }
 
 /** Reads the "Ai Chat History" sheet that the WhatsApp workflow writes. */
-export function readChatSheet(csv: string): { chats: SheetChat[]; skipped: number } | { error: string } {
+export function readChatSheet(csv: string) {
   const [header = [], ...rows] = parseCsv(csv);
+  return readChatRows(header, rows);
+}
+
+export function readChatRows(header: string[], rows: string[][]): { chats: SheetChat[]; skipped: number } | { error: string } {
   const names = header.map((name) => name.trim().toLowerCase());
   const column = (name: string) => names.indexOf(name);
   const id = column("conversation id");

@@ -21,6 +21,9 @@ test("calendar event titles", () => {
   assert.deepEqual(parseEvent("Ali Khan | 03001234567 | Hair PRP", "Ali Khan | 03001234567 | Hair PRP | Notes: crown, male"), {
     name: "Ali Khan", phone: "923001234567", treatment: "Hair PRP", notes: "crown, male",
   });
+  assert.deepEqual(parseEvent("Ali Khan | 03001234567 | Free Consultation | Notes: Hair loss: All; Gender: Male", ""), {
+    name: "Ali Khan", phone: "923001234567", treatment: "Free Consultation", notes: "Hair loss: All; Gender: Male",
+  });
   assert.equal(parseEvent("Sara 0300 1234567 botox", "").phone, "923001234567");
   assert.deepEqual(parseEvent("Staff meeting", ""), { name: "Staff meeting", phone: null, treatment: null, notes: null });
 });

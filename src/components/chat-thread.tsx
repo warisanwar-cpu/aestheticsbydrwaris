@@ -20,6 +20,12 @@ export function ChatThread({
             message.direction === "in" ? "self-start rounded-bl-md bg-ink/5" : "self-end rounded-br-md bg-brand-100"
           }`}
         >
+          {message.driveFileId && (
+            <a href={`/api/images/${message.id}`} target="_blank" rel="noreferrer">
+              {/* eslint-disable-next-line @next/next/no-img-element -- private photo, must not go through the image optimizer */}
+              <img src={`/api/images/${message.id}`} alt="Photo sent by the patient" loading="lazy" className="mb-1 h-52 max-w-full rounded-xl object-contain" />
+            </a>
+          )}
           <p className="break-words whitespace-pre-wrap">{message.body}</p>
           <p className="mt-1 text-xs text-muted">
             {message.direction === "in" ? "Patient" : "AI assistant"} · {formatDateTime(message.sentAt)}

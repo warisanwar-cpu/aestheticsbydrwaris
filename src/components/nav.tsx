@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, CalendarDays, FileUp, LayoutDashboard, MessagesSquare, UserCog, Users } from "lucide-react";
+import { BarChart3, CalendarDays, LayoutDashboard, MessagesSquare, RefreshCw, UserCog, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -19,7 +19,7 @@ const groups = [
 const adminGroup = {
   title: "Admin",
   items: [
-    { href: "/import", label: "Import", icon: FileUp },
+    { href: "/import", label: "Google data", icon: RefreshCw },
     { href: "/users", label: "Users", icon: UserCog },
   ],
 };

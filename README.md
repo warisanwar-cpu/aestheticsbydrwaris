@@ -35,7 +35,17 @@ After editing `src/db/schema.ts`, run `npm run db:generate` and commit the new m
 
 `npm start` runs `npm run db:migrate` first. It creates the `waris_crm` database if it is missing and refuses to run against n8n's own database.
 
-## Connect n8n
+## Connect Google (recommended)
+
+The CRM can read what the WhatsApp workflow already saves, without changing n8n: chats from the Google Sheet, bookings from Google Calendar and photos from the Drive folder "Dr Waris Anwar Chat Images" (`GOOGLE_DRIVE_FOLDER` changes the name). Access is read-only and syncs every minute.
+
+1. In Google Cloud, open the OAuth client and add `https://your-crm-domain/api/google/callback` under **Authorized redirect URIs**.
+2. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_SHEET_ID` and `GOOGLE_CALENDAR_ID`.
+3. In the CRM, open **Google data** as admin and choose **Connect Google**.
+
+## Connect n8n (alternative)
+
+This also brings WhatsApp names and voice notes, which the sheet does not have.
 
 1. In n8n create a **Header Auth** credential. Name: `x-crm-secret`. Value: the same as `CRM_WEBHOOK_SECRET`.
 2. Build files that contain your real ids (saved in `n8n/ready`, which is not in git):

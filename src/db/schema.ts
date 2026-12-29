@@ -2,6 +2,7 @@ import {
   boolean,
   index,
   integer,
+  jsonb,
   pgTable,
   serial,
   text,
@@ -94,6 +95,8 @@ export const messages = pgTable(
     body: text("body").notNull(),
     // WhatsApp message id, used to ignore retries.
     externalId: text("external_id").unique(),
+    // Photo in Google Drive.
+    driveFileId: text("drive_file_id").unique(),
     sentAt: time("sent_at").notNull(),
   },
   (t) => [index("messages_patient_idx").on(t.patientId, t.sentAt)],
@@ -127,6 +130,19 @@ export const insights = pgTable("insights", {
   topics: text("topics").array().notNull(),
   // The patient's last message time when this was written.
   analysedUntil: time("analysed_until").notNull(),
+});
+
+type SourceStatus = { at?: string; error?: string };
+export type SyncStatus = { sheet?: SourceStatus; calendar?: SourceStatus; drive?: SourceStatus };
+
+/** The connected Google account (always id 1) and how far each source was read. */
+export const googleAccount = pgTable("google_account", {
+  id: integer("id").primaryKey(),
+  refreshToken: text("refresh_token").notNull(),
+  sheetRow: integer("sheet_row").notNull().default(1),
+  calendarToken: text("calendar_token"),
+  driveSince: time("drive_since"),
+  status: jsonb("status").$type<SyncStatus>().notNull().default({}),
 });
 
 export type Patient = typeof patients.$inferSelect;
