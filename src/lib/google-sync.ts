@@ -10,7 +10,7 @@ import { importChats } from "./import-chats";
 import { normalizePhone } from "./phone";
 
 // Three small requests per round stay far below Google's limits.
-const EVERY_MS = 10_000;
+const EVERY_MS = 5_000;
 const AFTER_ERROR_MS = 60_000;
 const IMAGE_FOLDER = process.env.GOOGLE_DRIVE_FOLDER || "Dr Waris Anwar Chat Images";
 type Account = typeof googleAccount.$inferSelect;

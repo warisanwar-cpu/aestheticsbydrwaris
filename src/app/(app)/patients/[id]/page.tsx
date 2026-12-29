@@ -17,6 +17,7 @@ import { pkr } from "@/lib/money";
 import { loadPatientFile } from "@/lib/patient-file";
 import { formatPhone } from "@/lib/phone";
 import { formatDateTime } from "@/lib/time";
+import { getClinic } from "@/lib/settings";
 import { listMessages } from "@/lib/queries";
 import { addAppointment, addNote, markArrived, markFollowedUp, toggleClosed, updatePatient } from "../../actions";
 
@@ -26,7 +27,7 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
   const user = await requireUser();
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id < 1 || id > 2_147_483_647) notFound();
-  const [file, chat] = await Promise.all([loadPatientFile(id), listMessages(id)]);
+  const [file, chat, clinic] = await Promise.all([loadPatientFile(id), listMessages(id), getClinic()]);
   if (!file) notFound();
   const { patient, visits, care, came } = file;
   const plans = care.procedures.filter((plan) => plan.status === "active");
@@ -108,6 +109,7 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
             </div>
           </Section>
 
+          <datalist id="doctors">{clinic.doctors.map((name) => <option key={name} value={name} />)}</datalist>
           <ProceduresSection patientId={id} care={care} visits={visits} hasVisited={came.length > 0} />
 
           <Section title="Appointments" icon={CalendarDays} tone="blue">

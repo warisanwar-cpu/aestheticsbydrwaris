@@ -6,20 +6,23 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { logout } from "@/app/(app)/actions";
 import { ROLES, type Role } from "@/lib/roles";
-import { CLINIC } from "@/lib/clinic";
 import { Avatar } from "./avatar";
 import { LiveRefresh } from "./live-refresh";
 import { Nav } from "./nav";
 
 /** Dark menu on the left (a drawer on phones) and a bar with the account on top. */
 export function Shell({
+  clinic,
   user,
   waiting,
+  unread,
   version,
   children,
 }: {
+  clinic: { name: string; address: string; mapUrl: string };
   user: { name: string; role: Role };
   waiting: number;
+  unread: number;
   version: string;
   children: ReactNode;
 }) {
@@ -35,7 +38,7 @@ export function Shell({
         <Link href="/" onClick={() => setOpen(false)} className="block rounded-2xl bg-white p-3">
           <Image src="/logo.webp" alt="Dr. Waris Anwar Aesthetics" width={350} height={86} priority unoptimized className="h-auto w-full" />
         </Link>
-        <Nav role={user.role} waiting={waiting} onNavigate={() => setOpen(false)} />
+        <Nav role={user.role} waiting={waiting} unread={unread} onNavigate={() => setOpen(false)} />
         <button type="button" onClick={() => setOpen(false)} className="mt-3 flex min-h-10 items-center justify-center gap-2 rounded-2xl bg-white/10 text-sm lg:hidden">
           <X size={16} /> Close menu
         </button>
@@ -47,17 +50,17 @@ export function Shell({
             <Menu size={20} />
           </button>
           <div className="min-w-0 flex-1 px-2 text-sm leading-tight lg:px-4">
-            <p className="truncate font-semibold">{CLINIC.name}</p>
-            <a href={CLINIC.map} target="_blank" rel="noreferrer" className="block truncate text-xs text-muted hover:text-brand-700 hover:underline">{CLINIC.address}</a>
+            <p className="truncate font-semibold">{clinic.name}</p>
+            <a href={clinic.mapUrl || undefined} target="_blank" rel="noreferrer" className="block truncate text-xs text-muted hover:text-brand-700 hover:underline">{clinic.address}</a>
           </div>
           <LiveRefresh version={version} />
-          <span className="flex items-center gap-2 text-sm">
+          <Link href="/profile" title="My profile" aria-label="My profile" className="flex items-center gap-2 rounded-full text-sm transition hover:bg-brand-50 sm:pr-3">
             <Avatar name={user.name} size="size-9" />
             <span className="hidden leading-tight sm:block">
               <span className="block font-semibold">{user.name}</span>
               <span className="block text-xs text-muted">{ROLES[user.role].label}</span>
             </span>
-          </span>
+          </Link>
           <form action={logout}>
             <button aria-label="Sign out" title="Sign out" className="grid size-10 place-items-center rounded-full text-muted hover:bg-brand-50 hover:text-brand-700">
               <LogOut size={18} />

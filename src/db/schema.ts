@@ -4,10 +4,13 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   serial,
   text,
   timestamp,
 } from "drizzle-orm/pg-core";
+
+import type { Clinic } from "../lib/clinic";
 
 const time = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -18,6 +21,8 @@ export const users = pgTable("users", {
   passwordHash: text("password_hash").notNull(),
   role: text("role", { enum: ["admin", "doctor", "staff"] }).notNull().default("staff"),
   active: boolean("active").notNull().default(true),
+  // Messages up to this id were there before the user, so they are not shown as new.
+  readFrom: integer("read_from").notNull().default(0),
   createdAt: time("created_at").notNull().defaultNow(),
 });
 
@@ -164,6 +169,17 @@ export const messages = pgTable(
   (t) => [index("messages_patient_idx").on(t.patientId, t.sentAt)],
 );
 
+/** The last message each user has seen in each chat. */
+export const chatReads = pgTable(
+  "chat_reads",
+  {
+    userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    patientId: integer("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+    messageId: integer("message_id").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.patientId] })],
+);
+
 export const notes = pgTable(
   "notes",
   {
@@ -217,6 +233,12 @@ export const googleAccount = pgTable("google_account", {
   calendarToken: text("calendar_token"),
   driveSince: time("drive_since"),
   status: jsonb("status").$type<SyncStatus>().notNull().default({}),
+});
+
+/** What admins change on the Settings page (always id 1). Missing values use the defaults. */
+export const settings = pgTable("settings", {
+  id: integer("id").primaryKey(),
+  clinic: jsonb("clinic").$type<Partial<Clinic>>().notNull().default({}),
 });
 
 export type Patient = typeof patients.$inferSelect;

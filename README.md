@@ -37,7 +37,7 @@ After editing `src/db/schema.ts`, run `npm run db:generate` and commit the new m
 
 ## Connect Google (recommended)
 
-The CRM can read what the WhatsApp workflow already saves, without changing n8n: chats from the Google Sheet, bookings from Google Calendar and photos from the Drive folder "Dr Waris Anwar Chat Images" (`GOOGLE_DRIVE_FOLDER` changes the name). Access is read-only and syncs every 10 seconds. Open pages update by themselves within a few seconds of a change.
+The CRM can read what the WhatsApp workflow already saves, without changing n8n: chats from the Google Sheet, bookings from Google Calendar and photos from the Drive folder "Dr Waris Anwar Chat Images" (`GOOGLE_DRIVE_FOLDER` changes the name). Access is read-only and syncs every 5 seconds. Open pages update by themselves within a few seconds of a change.
 
 1. In Google Cloud, open the OAuth client and add `https://your-crm-domain/api/google/callback` under **Authorized redirect URIs**.
 2. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_SHEET_ID` and `GOOGLE_CALENDAR_ID`.
@@ -73,6 +73,7 @@ While the app runs, it sends chats that have been quiet for 2 minutes, bookings,
 
 - Patients are matched by phone number. A booking made with a different number from the WhatsApp one creates a second patient.
 - Calendar titles are read as `Name | Phone | Treatment`. Events without a readable phone number still appear under Appointments, without a patient page.
+- Each user sees which chats have messages they have not opened yet, and a popup when one arrives.
 - "Waiting for reply" is set when the assistant promises a human will respond, or when a patient sends media.
 - Changes in the CRM are not written back to Google Calendar.
 
@@ -84,8 +85,8 @@ While the app runs, it sends chats that have been quiet for 2 minutes, bookings,
 
 ## Roles
 
-Admins add users and choose their role on the Users page.
+Admins add users and choose their role on the Users page. Everyone changes their own name and password under My profile; admins also their sign-in email.
 
-- Admin: everything, including reports, the Payments page, deleting payments, users and Google data.
+- Admin: everything, including Settings (clinic details, doctors, opening hours), including reports, the Payments page, deleting payments, users and Google data.
 - Doctor: patients, chats, appointments and reports.
 - Staff: patients, chats, appointments and confirmation calls. No reports.

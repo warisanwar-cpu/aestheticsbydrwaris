@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { PrintButton } from "@/components/print-button";
 import { kinds, sourceLabels, statusLabels } from "@/components/ui";
-import { CLINIC } from "@/lib/clinic";
+import { getClinic } from "@/lib/settings";
 import { requireUser } from "@/lib/auth";
 import { METHODS, pkr } from "@/lib/money";
 import { loadPatientFile } from "@/lib/patient-file";
@@ -58,6 +58,7 @@ export default async function PrintPage({ params, searchParams }: PageProps<"/pa
   ];
   const title = (visit: (typeof file.visits)[number]) => `${visit.treatmentDone ?? visit.treatment ?? "Visit"}${visit.sessionNo ? `, session ${visit.sessionNo}` : ""}`;
 
+  const clinic = await getClinic();
   return (
     <div className="mx-auto max-w-[820px] p-4 print:max-w-none print:p-0">
       <div className="card mb-4 flex flex-wrap items-center gap-2 p-3 print:hidden">
@@ -111,7 +112,7 @@ export default async function PrintPage({ params, searchParams }: PageProps<"/pa
           </p>
         )}
         {withNotes && <Table title="Staff notes" head={["Date", "Note", "Written by"]} rows={file.notes.map((note) => [formatDateTime(note.createdAt), note.body, note.author])} />}
-        <footer className="mt-8 border-t border-line pt-3 text-center text-xs text-muted">{CLINIC.name} · {CLINIC.address} · Confidential record</footer>
+        <footer className="mt-8 border-t border-line pt-3 text-center text-xs text-muted">{[clinic.name, clinic.address, clinic.phone].filter(Boolean).join(" · ")} · Confidential record</footer>
       </main>
     </div>
   );

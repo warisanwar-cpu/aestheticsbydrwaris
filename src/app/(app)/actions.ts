@@ -5,10 +5,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/components/action-form";
 import { db } from "@/db";
-import { appointments, notes, patients, payments, procedures, sessions, users } from "@/db/schema";
-import { destroySession, requireAdmin, requireUser } from "@/lib/auth";
+import { appointments, notes, patients, payments, procedures, sessions, settings, users } from "@/db/schema";
+import { destroySession, requireAdmin, requireUser, signOutOthers } from "@/lib/auth";
 import { reanalyse } from "@/lib/insights";
-import { hashPassword } from "@/lib/password.mjs";
+import { closedReason, nextOpenDay, type Clinic } from "@/lib/clinic";
+import { hashPassword, verifyPassword } from "@/lib/password.mjs";
+import { getClinic } from "@/lib/settings";
 import { normalizePhone } from "@/lib/phone";
 import { refreshStage } from "@/lib/stage";
 import { clinicDay, dayRange, parseClinicDateTime, REPEATS, sessionDates, type Repeat } from "@/lib/time";
@@ -29,7 +31,6 @@ function patientFields(data: FormData) {
   const phone = normalizePhone(text(data, "phone"));
   if (!phone) return { error: "Enter a valid phone number, e.g. 03001234567" };
   const name = text(data, "name");
-  if (!name) return { error: "Enter the client's name" };
   const ageText = text(data, "age");
   const age = ageText ? Number(ageText) : null;
   if (age !== null && (!Number.isInteger(age) || age < 0 || age > 120)) {
@@ -38,7 +39,8 @@ function patientFields(data: FormData) {
   return {
     values: {
       phone,
-      name,
+      // WhatsApp clients often have no name yet; their other details can still be saved.
+      name: name || null,
       age,
       gender: text(data, "gender") || null,
       treatment: text(data, "treatment") || null,
@@ -110,6 +112,7 @@ export async function createPatient(_: FormState, data: FormData): Promise<FormS
   const user = await requireUser();
   const { values, error } = patientFields(data);
   if (!values) return { error };
+  if (!values.name) return { error: "Enter the client's name" };
   const walkIn = data.get("walkIn") === "on";
   const [created] = await db()
     .insert(patients)
@@ -185,6 +188,10 @@ export async function addAppointment(patientId: number, _: FormState, data: Form
     ? await db().select().from(procedures).where(and(eq(procedures.id, id(data, "procedureId")), eq(procedures.patientId, patientId)))
     : [];
   if (visited && startsAt > new Date()) return { error: "A visit that already happened cannot be in the future" };
+  if (!visited && startsAt > new Date()) {
+    const closed = closedReason(startsAt, await getClinic());
+    if (closed) return { error: closed };
+  }
   await db().insert(appointments).values({
     patientId,
     ...(plan && { procedureId: plan.id, sessionNo: await nextSession(plan.id), doctor: plan.doctor }),
@@ -255,6 +262,10 @@ export async function saveVisit(visitId: number, _: FormState, data: FormData): 
   // Google Calendar decides the time of its own bookings.
   const startsAt = visit.googleEventId ? visit.startsAt : parseClinicDateTime(text(data, "startsAt"));
   if (!startsAt) return { error: "Choose a date and time" };
+  if (startsAt > new Date() && startsAt.getTime() !== visit.startsAt.getTime() && !visit.googleEventId) {
+    const closed = closedReason(startsAt, await getClinic());
+    if (closed) return { error: closed };
+  }
   const callResult = appointments.callResult.enumValues.find((value) => value === data.get("callResult")) ?? null;
   await db()
     .update(appointments)
@@ -293,6 +304,9 @@ export async function addProcedure(patientId: number, _: FormState, data: FormDa
   if (!Number.isInteger(count) || count < 1 || count > 50) return { error: "Sessions must be between 1 and 50" };
   const first = parseClinicDateTime(text(data, "firstAt"));
   if (!first) return { error: "Choose the date and time of the first session" };
+  const clinic = await getClinic();
+  const closed = first > new Date() && closedReason(first, clinic);
+  if (closed) return { error: closed };
   const repeat = (Object.keys(REPEATS) as Repeat[]).find((key) => key === data.get("repeat")) ?? "1w";
 
   const [patient] = await db().select().from(patients).where(eq(patients.id, patientId));
@@ -311,7 +325,7 @@ export async function addProcedure(patientId: number, _: FormState, data: FormDa
       .values({ patientId, name, doctor, price, notes: text(data, "procedureNotes") || null, createdBy: user.id })
       .returning({ id: procedures.id });
     await tx.insert(appointments).values(
-      sessionDates(first, repeat, count).map((startsAt, i) => ({
+      sessionDates(first, repeat, count).map((date) => nextOpenDay(date, clinic)).map((startsAt, i) => ({
         patientId,
         procedureId: plan.id,
         sessionNo: i + 1,
@@ -397,6 +411,7 @@ export async function createUser(_: FormState, data: FormData): Promise<FormStat
       email,
       passwordHash: await hashPassword(password),
       role: roleOf(data),
+      readFrom: sql`(select coalesce(max(id), 0) from messages)`,
     })
     .onConflictDoNothing({ target: users.email })
     .returning({ id: users.id });
@@ -435,4 +450,90 @@ export async function resetPassword(userId: number, _: FormState, data: FormData
     .where(eq(users.id, userId));
   await db().delete(sessions).where(eq(sessions.userId, userId));
   return { success: "Password changed" };
+}
+
+async function changeClinic(changes: Partial<Clinic>) {
+  await db()
+    .insert(settings)
+    .values({ id: 1, clinic: changes })
+    .onConflictDoUpdate({ target: settings.id, set: { clinic: sql`${settings.clinic} || excluded.clinic` } });
+  refresh();
+}
+
+export async function saveClinic(_: FormState, data: FormData): Promise<FormState> {
+  await requireAdmin();
+  const name = text(data, "clinicName").slice(0, 100);
+  const address = text(data, "address").slice(0, 200);
+  const mapUrl = text(data, "mapUrl");
+  if (!name || !address) return { error: "Enter the clinic's name and address" };
+  if (mapUrl && !/^https:\/\/\S+$/.test(mapUrl)) return { error: "The map link must start with https://" };
+  await changeClinic({ name, address, mapUrl, phone: text(data, "clinicPhone").slice(0, 40) });
+  return { success: "Clinic details saved" };
+}
+
+export async function saveDoctors(_: FormState, data: FormData): Promise<FormState> {
+  await requireAdmin();
+  const names = text(data, "doctors").split("\n").map((name) => name.trim().slice(0, 80)).filter(Boolean);
+  await changeClinic({ doctors: [...new Set(names)].slice(0, 50) });
+  return { success: "Doctors saved" };
+}
+
+export async function saveHours(_: FormState, data: FormData): Promise<FormState> {
+  await requireAdmin();
+  const open = data.getAll("open").map(Number);
+  const closedDays = [0, 1, 2, 3, 4, 5, 6].filter((day) => !open.includes(day));
+  if (closedDays.length === 7) return { error: "Choose at least one open day" };
+  const opensAt = text(data, "opensAt");
+  const closesAt = text(data, "closesAt");
+  const isTime = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+  if (!isTime(opensAt) || !isTime(closesAt) || opensAt >= closesAt) return { error: "The closing time must be after the opening time" };
+  await changeClinic({ closedDays, opensAt, closesAt });
+  return { success: "Hours saved" };
+}
+
+const passwordMatches = async (userId: number, password: string) => {
+  const [row] = await db().select({ hash: users.passwordHash }).from(users).where(eq(users.id, userId));
+  return Boolean(row) && verifyPassword(password, row.hash);
+};
+
+/** Everyone can change their own name; admins also the email they sign in with. */
+export async function saveProfile(_: FormState, data: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const name = text(data, "accountName").slice(0, 100);
+  if (!name) return { error: "Enter your name" };
+  const email = user.role === "admin" ? text(data, "accountEmail").toLowerCase() : user.email;
+  if (email !== user.email) {
+    if (!/^\S+@\S+\.\S+$/.test(email)) return { error: "Enter a valid email" };
+    if (!(await passwordMatches(user.id, String(data.get("emailPassword") ?? "")))) return { error: "Enter your current password to change the email" };
+  }
+  try {
+    await db().update(users).set({ name, email }).where(eq(users.id, user.id));
+  } catch (err) {
+    if (isDuplicate(err)) return { error: "This email already has an account" };
+    throw err;
+  }
+  refresh();
+  return { success: "Details saved" };
+}
+
+export async function changePassword(_: FormState, data: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const password = String(data.get("newPassword") ?? "");
+  if (password.length < MIN_PASSWORD) return { error: "Password must be at least 8 characters" };
+  if (password !== String(data.get("repeatPassword") ?? "")) return { error: "The two new passwords are not the same" };
+  if (!(await passwordMatches(user.id, String(data.get("currentPassword") ?? "")))) return { error: "The current password is wrong" };
+  await db().update(users).set({ passwordHash: await hashPassword(password) }).where(eq(users.id, user.id));
+  await signOutOthers(user.id);
+  return { success: "Password changed" };
+}
+
+export async function markRead(patientId: number, messageId: number) {
+  const user = await requireUser();
+  if (![patientId, messageId].every((value) => Number.isInteger(value) && value > 0 && value <= 2_147_483_647)) return;
+  // Only a message that really is in this chat counts.
+  await db().execute(sql`
+    insert into chat_reads (user_id, patient_id, message_id)
+    select ${user.id}, patient_id, id from messages where id = ${messageId} and patient_id = ${patientId}
+    on conflict (user_id, patient_id) do update set message_id = greatest(chat_reads.message_id, excluded.message_id)`);
+  refresh();
 }

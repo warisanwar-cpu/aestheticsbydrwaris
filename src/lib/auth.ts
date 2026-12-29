@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt, lt } from "drizzle-orm";
+import { and, eq, gt, lt, ne } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
@@ -32,6 +32,12 @@ export async function destroySession() {
   const token = jar.get(COOKIE)?.value;
   if (token) await db().delete(sessions).where(eq(sessions.id, hashToken(token)));
   jar.delete(COOKIE);
+}
+
+/** After a password change: every device except this one has to sign in again. */
+export async function signOutOthers(userId: number) {
+  const token = (await cookies()).get(COOKIE)?.value ?? "";
+  await db().delete(sessions).where(and(eq(sessions.userId, userId), ne(sessions.id, hashToken(token))));
 }
 
 export const getUser = cache(async () => {

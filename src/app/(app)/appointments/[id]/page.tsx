@@ -7,7 +7,7 @@ import { ActionForm } from "@/components/action-form";
 import { PaymentForm, PaymentList } from "@/components/care";
 import { CallBadge, PageHeader, Section, StatusBadge, statusLabels, TravelBadge } from "@/components/ui";
 import { appointments, type AppointmentStatus } from "@/db/schema";
-import { CLINIC } from "@/lib/clinic";
+import { getClinic } from "@/lib/settings";
 import { requireUser } from "@/lib/auth";
 import { formatPhone } from "@/lib/phone";
 import { listAppointments, loadCare } from "@/lib/queries";
@@ -22,6 +22,7 @@ export default async function VisitPage({ params }: PageProps<"/appointments/[id
   if (!/^\d{1,9}$/.test(id)) notFound();
   const [visit] = await listAppointments(eq(appointments.id, Number(id)));
   if (!visit) notFound();
+  const clinic = await getClinic();
   const care = visit.patientId ? await loadCare(visit.patientId) : null;
   const fromCalendar = visit.googleEventId !== null;
 
@@ -45,7 +46,7 @@ export default async function VisitPage({ params }: PageProps<"/appointments/[id
               {visit.sessionNo && ` · Session ${visit.sessionNo}`}
               {fromCalendar && ". Booked in Google Calendar: change the time there."}
             </p>
-            <p className="mb-4 flex items-center gap-1.5 text-sm font-medium"><MapPin size={15} aria-hidden className="shrink-0 text-brand-600" /> <a href={CLINIC.map} target="_blank" rel="noreferrer" className="hover:underline">Visit at the clinic: {CLINIC.address}</a></p>
+            <p className="mb-4 flex items-center gap-1.5 text-sm font-medium"><MapPin size={15} aria-hidden className="shrink-0 text-brand-600" /> <a href={clinic.mapUrl || undefined} target="_blank" rel="noreferrer" className="hover:underline">Visit at the clinic: {clinic.address}</a></p>
             {visit.notes && <p className="mb-4 rounded-2xl bg-ink/5 px-4 py-2.5 text-sm break-words">{visit.notes}</p>}
             <ActionForm action={saveVisit.bind(null, visit.id)} submit="Save visit" keep>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -75,7 +76,7 @@ export default async function VisitPage({ params }: PageProps<"/appointments/[id
                 <div>
                   <label className="label" htmlFor="doctor">Seen by</label>
                   <input className="input" id="doctor" name="doctor" list="doctors" defaultValue={visit.doctor ?? ""} />
-                  <datalist id="doctors"><option value="Dr. Waris Anwar" /><option value="Senior Doctor" /><option value="Hair Expert" /></datalist>
+                  <datalist id="doctors">{clinic.doctors.map((name) => <option key={name} value={name} />)}</datalist>
                 </div>
                 <div>
                   <label className="label" htmlFor="treatmentDone">Treatment done</label>

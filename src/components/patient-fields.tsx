@@ -6,7 +6,7 @@ export function PatientFields({ patient }: { patient?: Patient }) {
     <div className="grid gap-4 sm:grid-cols-2">
       <div>
         <label className="label" htmlFor="name">Full name</label>
-        <input className="input" id="name" name="name" defaultValue={patient?.name ?? ""} required />
+        <input className="input" id="name" name="name" defaultValue={patient?.name ?? ""} placeholder={patient ? "Not known yet" : undefined} required={!patient} />
       </div>
       <div>
         <label className="label" htmlFor="phone">Phone</label>

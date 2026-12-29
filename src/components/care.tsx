@@ -25,7 +25,7 @@ function PlanFields({ plan }: { plan?: Plan }) {
         </div>
         <div>
           <label className="label" htmlFor={`${id}-doctor`}>Doctor</label>
-          <input className="input" id={`${id}-doctor`} name="doctor" defaultValue={plan?.doctor ?? ""} />
+          <input className="input" id={`${id}-doctor`} name="doctor" list="doctors" defaultValue={plan?.doctor ?? ""} />
         </div>
         <div>
           <label className="label" htmlFor={`${id}-price`}>Total price (PKR)</label>

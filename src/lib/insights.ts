@@ -3,7 +3,7 @@ import { and, asc, desc, eq, isNull, lt, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { appointments, insights, messages, notes, patients, procedures, type PatientDetails } from "@/db/schema";
-import { CLINIC } from "./clinic";
+import { CLINIC_DEFAULTS } from "./clinic";
 import { INTERESTS, TOPICS, TREATMENTS, type Interest, type Topic } from "./ai-labels";
 
 // A different model from the WhatsApp assistant's, because Google counts rate
@@ -22,7 +22,7 @@ In the chat, judge only by what the PATIENT says. The assistant's greeting lists
 - topics: what the patient asked about.
 - interest: "hot" = wants to book, has booked, asked for a visit time, or has visited. "warm" = asks real questions about a treatment or price. "cold" = only greeted, was unclear, or is not interested.
 - details: facts about the patient that are clearly stated in the chat, bookings or staff records. Check every field, also in Roman Urdu: "meri umar 28 hai" or "28 saal ki" is the age, "3 saal se" is a duration. Write values in English ("2 years", not "2 saal"). Use null for what is not stated; never guess, not even gender from a name.
-  name: the patient's own full name. gender. age: only an exact age in years. ageRange: only when a rough age is given, such as "30s". city: the city where they live, not an area inside a city. The clinic is at ${CLINIC.address}, and every visit is there, but people write from anywhere: visiting, booking in or asking about Lahore does not mean they live there. concern: the problem in a few words. duration: how long they have had it. previousTreatment: earlier treatments or medicines.`;
+  name: the patient's own full name. gender. age: only an exact age in years. ageRange: only when a rough age is given, such as "30s". city: the city where they live, not an area inside a city. The clinic is at ${CLINIC_DEFAULTS.address}, and every visit is there, but people write from anywhere: visiting, booking in or asking about Lahore does not mean they live there. concern: the problem in a few words. duration: how long they have had it. previousTreatment: earlier treatments or medicines.`;
 
 const list = (values: readonly string[]) => ({
   type: "ARRAY",

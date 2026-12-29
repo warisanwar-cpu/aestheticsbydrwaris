@@ -6,12 +6,14 @@ import { Avatar } from "@/components/avatar";
 import { ChatThread } from "@/components/chat-thread";
 import { InquiryBadge, InquiryFilters } from "@/components/inquiry";
 import { InsightCard } from "@/components/insight-card";
+import { MarkRead } from "@/components/mark-read";
 import { Empty, KindBadge, PageHeader, StageBadge, stageTone, Tabs } from "@/components/ui";
 import { db } from "@/db";
 import { insights, patients } from "@/db/schema";
 import type { Inquiry, Interest } from "@/lib/ai-labels";
 import { requireUser } from "@/lib/auth";
 import { formatPhone } from "@/lib/phone";
+import { unreadOf } from "@/lib/unread";
 import { chatTimes, inquiryFilter, kind, listMessages } from "@/lib/queries";
 import { clinicDay, dayRange, formatDateTime, formatTime, shortDate } from "@/lib/time";
 import { markFollowedUp } from "../actions";
@@ -20,10 +22,12 @@ export const metadata: Metadata = { title: "Inbox" };
 const CHAT_LIMIT = 100;
 
 export default async function InboxPage({ searchParams }: PageProps<"/inbox">) {
-  await requireUser();
+  const user = await requireUser();
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.trim() : "";
   const waiting = params.filter === "waiting";
+  const onlyNew = params.filter === "new";
+  const unread = unreadOf(user.id);
   const inquiry = inquiryFilter(params);
   const hotFirst = params.sort === "hot";
   const chatId = /^\d{1,9}$/.test(String(params.chat)) ? Number(params.chat) : null;
@@ -41,11 +45,12 @@ export default async function InboxPage({ searchParams }: PageProps<"/inbox">) {
         phone: patients.phone,
         stage: patients.stage,
         kind,
+        unread,
         needsFollowUp: patients.needsFollowUp,
         treatments: insights.treatments,
         interest: insights.interest,
         lastMessageAt: patients.lastMessageAt,
-        preview: sql<string | null>`(select left(m.body, 90) from messages m where m.patient_id = patients.id order by m.sent_at desc, m.id desc limit 1)`,
+        preview: sql<string | null>`(select left(m.body, 90) from messages m where m.patient_id = patients.id and m.direction = 'in' order by m.sent_at desc, m.id desc limit 1)`,
       })
       .from(patients)
       .leftJoin(insights, eq(insights.patientId, patients.id))
@@ -54,6 +59,8 @@ export default async function InboxPage({ searchParams }: PageProps<"/inbox">) {
           inquiry.where,
           isNotNull(patients.lastMessageAt),
           waiting ? eq(patients.needsFollowUp, true) : undefined,
+          // The open chat stays in the list after it has been read.
+          onlyNew ? or(sql`${unread} > 0`, chatId ? eq(patients.id, chatId) : undefined) : undefined,
           q
             ? or(
                 ilike(patients.name, like),
@@ -77,9 +84,10 @@ export default async function InboxPage({ searchParams }: PageProps<"/inbox">) {
       .from(patients),
   ]);
 
-  const link = (next: { chat?: number; waiting?: boolean; type?: Inquiry | ""; interest?: Interest | ""; hotFirst?: boolean }) => {
+  const link = (next: { chat?: number; filter?: "" | "waiting" | "new"; type?: Inquiry | ""; interest?: Interest | ""; hotFirst?: boolean }) => {
     const search = new URLSearchParams();
-    if (next.waiting ?? waiting) search.set("filter", "waiting");
+    const filter = next.filter ?? (waiting ? "waiting" : onlyNew ? "new" : "");
+    if (filter) search.set("filter", filter);
     if (q) search.set("q", q);
     const type = next.type ?? inquiry.type;
     if (type) search.set("type", type);
@@ -89,6 +97,7 @@ export default async function InboxPage({ searchParams }: PageProps<"/inbox">) {
     if (next.chat) search.set("chat", String(next.chat));
     return `/inbox${search.size ? `?${search}` : ""}`;
   };
+  const newestIn = thread.find((message) => message.direction === "in");
   const tiles = [
     { label: "All chats", n: totals.all, tone: "tone-blue", icon: MessagesSquare, href: "/inbox" },
     { label: "Active today", n: totals.today, tone: "tone-green", icon: Zap, href: "/inbox" },
@@ -100,8 +109,9 @@ export default async function InboxPage({ searchParams }: PageProps<"/inbox">) {
       <PageHeader title="Inbox">
         <Tabs
           items={[
-            { href: link({ waiting: false }), label: "All chats", active: !waiting },
-            { href: link({ waiting: true }), label: "Waiting for reply", active: waiting },
+            { href: link({ filter: "" }), label: "All chats", active: !waiting && !onlyNew },
+            { href: link({ filter: "new" }), label: "New messages", active: onlyNew },
+            { href: link({ filter: "waiting" }), label: "Waiting for reply", active: waiting },
           ]}
         />
       </PageHeader>
@@ -116,11 +126,11 @@ export default async function InboxPage({ searchParams }: PageProps<"/inbox">) {
             {inquiry.type && <input type="hidden" name="type" value={inquiry.type} />}
             {inquiry.interest && <input type="hidden" name="interest" value={inquiry.interest} />}
             {hotFirst && <input type="hidden" name="sort" value="hot" />}
-            {waiting && <input type="hidden" name="filter" value="waiting" />}
+            {(waiting || onlyNew) && <input type="hidden" name="filter" value={waiting ? "waiting" : "new"} />}
             <input key={q} className="input" type="search" name="q" defaultValue={q} placeholder="Search name, phone or message" aria-label="Search chats" />
             <button className="btn">Search</button>
           </form>
-          {chats.length === 0 && <Empty>{q || waiting ? "No chats found." : "WhatsApp chats will appear here."}</Empty>}
+          {chats.length === 0 && <Empty>{onlyNew ? "No new messages. They appear here by themselves." : q || waiting ? "No chats found." : "WhatsApp chats will appear here."}</Empty>}
           <ul className="min-h-0 space-y-1.5 overflow-y-auto bg-canvas p-2">
             {chats.map((chat) => (
               <li key={chat.id}>
@@ -139,7 +149,10 @@ export default async function InboxPage({ searchParams }: PageProps<"/inbox">) {
                       </span>
                     )}
                   </span>
-                  <span className="mt-0.5 block truncate text-sm text-muted">{chat.preview}</span>
+                  <span className="mt-0.5 flex items-center gap-2">
+                    <span className={`min-w-0 flex-1 truncate text-sm ${chat.unread > 0 && chat.id !== chatId ? "font-semibold text-ink" : "text-muted"}`}>{chat.preview}</span>
+                    {chat.unread > 0 && chat.id !== chatId && <span className="shrink-0 rounded-full bg-green-600 px-2 text-xs font-bold text-white">{chat.unread} new</span>}
+                  </span>
                   <span className="mt-1.5 flex flex-wrap gap-1.5">
                     <KindBadge kind={chat.kind} />
                     <InquiryBadge treatments={chat.treatments} interest={chat.interest} />
@@ -179,6 +192,7 @@ export default async function InboxPage({ searchParams }: PageProps<"/inbox">) {
                 </p>
               )}
               <InsightCard patientId={active.id} className="max-h-56 overflow-y-auto border-b border-line xl:order-last xl:max-h-none xl:border-b-0 xl:border-l" />
+              {newestIn && <MarkRead patientId={active.id} messageId={newestIn.id} />}
               <ChatThread messages={thread} className="max-h-[70dvh] min-h-0 flex-1 md:max-h-none" />
             </>
           ) : (

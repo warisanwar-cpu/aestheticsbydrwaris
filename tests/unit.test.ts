@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseEvent } from "../src/lib/calendar-event";
 import { parseSheetTime, readChatSheet } from "../src/lib/chat-sheet";
-import { fromAway } from "../src/lib/clinic";
+import { CLINIC_DEFAULTS, closedReason, fromAway, nextOpenDay } from "../src/lib/clinic";
 import { inquiryOf } from "../src/lib/ai-labels";
 import { parseCsv, toCsv } from "../src/lib/csv";
 import { formatPhone, normalizePhone } from "../src/lib/phone";
@@ -33,6 +33,17 @@ test("calendar event titles", () => {
 test("clients from outside Lahore", () => {
   for (const city of ["Multan", "Dubai", "Karachi "]) assert.equal(fromAway(city), true, city);
   for (const city of ["Lahore", "lahore cantt", "DHA, LHR", "لاہور", "", " ", null]) assert.equal(fromAway(city), false, String(city));
+});
+
+test("opening hours", () => {
+  const at = (value: string) => parseClinicDateTime(value)!;
+  assert.match(closedReason(at("2027-01-03T15:00"), CLINIC_DEFAULTS)!, /closed on Sundays/);
+  assert.match(closedReason(at("2027-01-04T10:59"), CLINIC_DEFAULTS)!, /11:00 am to 8:00 pm/);
+  assert.match(closedReason(at("2027-01-04T20:00"), CLINIC_DEFAULTS)!, /11:00 am/);
+  assert.equal(closedReason(at("2027-01-04T11:00"), CLINIC_DEFAULTS), null);
+  // Sunday 1 am in Lahore is still Saturday in UTC.
+  assert.match(closedReason(at("2027-01-03T01:00"), CLINIC_DEFAULTS)!, /Sundays/);
+  assert.equal(nextOpenDay(at("2027-01-03T15:00"), CLINIC_DEFAULTS).getTime(), at("2027-01-04T15:00").getTime());
 });
 
 test("clinic days use Pakistan time", () => {

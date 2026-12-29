@@ -33,6 +33,7 @@
 @utility tone-blue { --tone: var(--color-sky); --tile: #2569bf; }
 @utility tone-green { --tone: var(--color-leaf); --tile: #277a42; }
 @utility tone-violet { --tone: var(--color-plum); --tile: #7a4fb5; }
+@utility tone-red { --tone: #c2371a; --tile: #b23217; }
 @utility tone-grey { --tone: var(--color-ink); --tile: #35302d; }
 @utility tone-head {
   background: linear-gradient(100deg, color-mix(in srgb, var(--tone) 32%, #fff), color-mix(in srgb, var(--tone) 9%, #fff));

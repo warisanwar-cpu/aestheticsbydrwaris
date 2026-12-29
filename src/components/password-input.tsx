@@ -3,11 +3,11 @@
 import { useState, type ComponentProps } from "react";
 
 /** Password field with an eye button to show or hide what was typed. */
-export function PasswordInput(props: Omit<ComponentProps<"input">, "type" | "name" | "className">) {
+export function PasswordInput(props: Omit<ComponentProps<"input">, "type" | "className">) {
   const [visible, setVisible] = useState(false);
   return (
     <div className="relative">
-      <input {...props} name="password" type={visible ? "text" : "password"} className="input pr-11" required />
+      <input name="password" required {...props} type={visible ? "text" : "password"} className="input pr-11" />
       <button
         type="button"
         onClick={() => setVisible(!visible)}
