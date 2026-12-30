@@ -5,8 +5,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/components/action-form";
 import { db } from "@/db";
-import { appointments, notes, patients, payments, prescriptions, procedures, sessions, settings, users } from "@/db/schema";
-import { destroySession, requireAdmin, requirePrescriber, requireUser, signOutOthers } from "@/lib/auth";
+import { appointments, chatRequests, notes, patients, payments, prescriptions, procedures, sessions, settings, users } from "@/db/schema";
+import { destroySession, requireAdmin, requireChats, requirePrescriber, requireUser, signOutOthers } from "@/lib/auth";
 import { reanalyse } from "@/lib/insights";
 import { closedReason, nextOpenDay, type Clinic } from "@/lib/clinic";
 import { hashPassword, verifyPassword } from "@/lib/password.mjs";
@@ -143,7 +143,7 @@ export async function updatePatient(patientId: number, _: FormState, data: FormD
 }
 
 export async function markFollowedUp(data: FormData) {
-  await requireUser();
+  await requireChats();
   await db().update(patients).set({ needsFollowUp: false }).where(eq(patients.id, id(data)));
   refresh();
 }
@@ -407,7 +407,7 @@ function prescriptionFields(data: FormData) {
   if (!medicines.length && !advice) return { error: "Add a medicine or some advice" };
   const nextVisit = text(data, "nextVisit") || null;
   if (nextVisit && !isDay(nextVisit)) return { error: "Choose a valid date" };
-  return { values: { doctor, medicines, advice, nextVisit, diagnosis: text(data, "diagnosis") || null } };
+  return { values: { doctor, medicines, advice, nextVisit, procedure: text(data, "procedure").slice(0, 200) || null, diagnosis: text(data, "diagnosis") || null } };
 }
 
 export async function addPrescription(patientId: number, _: FormState, data: FormData): Promise<FormState> {
@@ -438,6 +438,30 @@ export async function savePrescription(prescriptionId: number, _: FormState, dat
 export async function deletePrescription(data: FormData) {
   await requireAdmin();
   await db().delete(prescriptions).where(eq(prescriptions.id, id(data)));
+  refresh();
+}
+
+/** A doctor asks for one client's chat. */
+export async function requestChat(patientId: number, _: FormState, data: FormData): Promise<FormState> {
+  const user = await requirePrescriber();
+  await db()
+    .insert(chatRequests)
+    .values({ patientId, requestedBy: user.id, reason: text(data, "reason").slice(0, 300) || null })
+    .onConflictDoNothing();
+  refresh();
+  return { success: "Request sent" };
+}
+
+/** Staff or an admin share a chat, decline, or stop sharing it. */
+export async function answerChatRequest(data: FormData) {
+  const user = await requireChats();
+  const status = (["shared", "declined", "ended"] as const).find((value) => value === data.get("status"));
+  if (!status) return;
+  await db()
+    .update(chatRequests)
+    .set({ status, answeredBy: user.id, answeredAt: new Date() })
+    // Someone else may have answered in the meantime.
+    .where(and(eq(chatRequests.id, id(data)), eq(chatRequests.status, status === "ended" ? "shared" : "pending")));
   refresh();
 }
 
@@ -575,7 +599,7 @@ export async function changePassword(_: FormState, data: FormData): Promise<Form
 }
 
 export async function markRead(patientId: number, messageId: number) {
-  const user = await requireUser();
+  const user = await requireChats();
   if (![patientId, messageId].every((value) => Number.isInteger(value) && value > 0 && value <= 2_147_483_647)) return;
   // Only a message that really is in this chat counts.
   await db().execute(sql`

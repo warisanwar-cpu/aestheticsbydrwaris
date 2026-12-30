@@ -81,7 +81,7 @@ While the app runs, it sends chats that have been quiet for 2 minutes, bookings,
 
 - A WhatsApp message makes someone an **inquiry**. Real interest, judged by Gemini, or being added by staff makes them a **client**. A booked appointment that was not cancelled or missed makes them a **patient**. This changes by itself. Who actually came is on the Visits page.
 - After the first visit, staff can add procedures with weekly or monthly sessions. Payments can be added at any time. New sessions must also be added to Google Calendar, because the WhatsApp assistant only sees the calendar.
-- Admins and doctors write prescriptions on the client page, and everyone can print them with the clinic's branding. Prescriptions are not sent to Gemini.
+- Admins and doctors write prescriptions on the client page, and everyone can print them with the clinic's branding. A new prescription takes its procedure from today's appointment (or else the last visit) and its next visit date from the next booking; both can be changed. Prescriptions are not sent to Gemini.
 - **PDF or CSV** on a client page opens a branded page to print or save as PDF, or to download as CSV. Staff notes are left out unless chosen.
 
 ## Roles
@@ -89,5 +89,5 @@ While the app runs, it sends chats that have been quiet for 2 minutes, bookings,
 Admins add users and choose their role on the Users page. Everyone changes their own name and password under My profile; admins also their sign-in email.
 
 - Admin: everything, including Settings (clinic details, doctors, opening hours), including reports, the Payments page, deleting payments, users and Google data.
-- Doctor: patients, chats, appointments and reports.
-- Staff: patients, chats, appointments and confirmation calls. No reports.
+- Doctor: patients, appointments, prescriptions and reports. Doctors cannot read WhatsApp chats, their photos or the AI summary. They ask for a client's chat on the client page; staff or an admin share it (or stop sharing it) on the **Chat requests** page.
+- Staff: patients, chats, appointments and confirmation calls. They read and print prescriptions. No reports.

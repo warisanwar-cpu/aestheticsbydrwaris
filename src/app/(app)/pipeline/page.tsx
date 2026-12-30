@@ -8,6 +8,7 @@ import { countSteps, loadStep, pipelineSearch, StepSection, stepKeys, STEPS, typ
 import { PageHeader } from "@/components/ui";
 import type { Inquiry, Interest } from "@/lib/ai-labels";
 import { requireUser } from "@/lib/auth";
+import { readsChats } from "@/lib/roles";
 import { inquiryFilter } from "@/lib/queries";
 
 export const metadata: Metadata = { title: "Pipeline" };
@@ -15,7 +16,7 @@ const PAGE_SIZE = 12;
 const PREVIEW = 3;
 
 export default async function PipelinePage({ searchParams }: PageProps<"/pipeline">) {
-  await requireUser();
+  const chats = readsChats((await requireUser()).role);
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.trim() : "";
   const step = stepKeys.find((key) => key === params.step) ?? null;
@@ -71,12 +72,12 @@ export default async function PipelinePage({ searchParams }: PageProps<"/pipelin
       <InquiryFilters type={inquiry.type} interest={inquiry.interest} link={link} />
 
       {step ? (
-        <StepSection step={step} cards={lists[0]} total={counts[step]}>
+        <StepSection step={step} chats={chats} cards={lists[0]} total={counts[step]}>
           <Pages page={page} size={PAGE_SIZE} total={counts[step]} link={(next) => link({ page: next })} />
         </StepSection>
       ) : (
         <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {stepKeys.map((key, i) => <StepSection key={key} step={key} cards={lists[i]} total={counts[key]} href={link({ step: key })} />)}
+          {stepKeys.map((key, i) => <StepSection key={key} step={key} chats={chats} cards={lists[i]} total={counts[key]} href={link({ step: key })} />)}
         </div>
       )}
     </>

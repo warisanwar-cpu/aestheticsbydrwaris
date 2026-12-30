@@ -9,7 +9,9 @@ import {
   serial,
   text,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 import type { Clinic } from "../lib/clinic";
 
@@ -161,6 +163,8 @@ export const prescriptions = pgTable(
       .notNull()
       .references(() => patients.id, { onDelete: "cascade" }),
     doctor: text("doctor").notNull(),
+    // Starts as the treatment of the appointment; the doctor can change it.
+    procedure: text("procedure"),
     diagnosis: text("diagnosis"),
     medicines: jsonb("medicines").$type<Medicine[]>().notNull(),
     advice: text("advice"),
@@ -200,6 +204,27 @@ export const chatReads = pgTable(
     messageId: integer("message_id").notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.patientId] })],
+);
+
+/** A doctor asks staff or an admin to share one client's WhatsApp chat. */
+export const chatRequests = pgTable(
+  "chat_requests",
+  {
+    id: serial("id").primaryKey(),
+    patientId: integer("patient_id")
+      .notNull()
+      .references(() => patients.id, { onDelete: "cascade" }),
+    requestedBy: integer("requested_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    reason: text("reason"),
+    status: text("status", { enum: ["pending", "shared", "declined", "ended"] }).notNull().default("pending"),
+    answeredBy: integer("answered_by").references(() => users.id, { onDelete: "set null" }),
+    answeredAt: time("answered_at"),
+    createdAt: time("created_at").notNull().defaultNow(),
+  },
+  // One open request per doctor and client, also after a double click.
+  (t) => [uniqueIndex("chat_requests_open_idx").on(t.patientId, t.requestedBy).where(sql`${t.status} in ('pending', 'shared')`)],
 );
 
 export const notes = pgTable(

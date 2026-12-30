@@ -72,7 +72,7 @@ export async function loadPatientFile(id: number) {
       at: item.createdAt,
       type: "Prescription",
       title: item.medicines.map((medicine) => medicine.name).join(", ") || "Advice only",
-      detail: item.diagnosis,
+      detail: join(item.procedure && `Procedure: ${item.procedure}`, item.diagnosis),
       person: item.doctor,
     })),
     ...care.payments.map((payment): HistoryEvent => ({

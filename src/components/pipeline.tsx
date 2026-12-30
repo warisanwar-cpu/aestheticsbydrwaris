@@ -101,7 +101,7 @@ function when(date: Date) {
   return `${name}, ${formatTime(date)}`;
 }
 
-function PatientCard({ step, patient, visit, insight, preview }: Card & { step: Step }) {
+function PatientCard({ step, patient, visit, insight, preview, chats }: Card & { step: Step; chats: boolean }) {
   const treatment = visit?.treatment ?? patient.treatment;
   const early = step === "inquiry" || step === "client";
   return (
@@ -114,7 +114,7 @@ function PatientCard({ step, patient, visit, insight, preview }: Card & { step: 
           </Link>
           <p className="truncate text-xs text-muted tabular-nums">{patient.name ? formatPhone(patient.phone) : sourceLabels[patient.source]}</p>
         </div>
-        {patient.lastMessageAt && (
+        {chats && patient.lastMessageAt && (
           <Link href={`/inbox?chat=${patient.id}`} title="Open chat" aria-label={`Open chat with ${patient.name ?? formatPhone(patient.phone)}`} className="grid size-9 shrink-0 place-items-center rounded-full text-brand-700 hover:bg-brand-50">
             <MessagesSquare size={17} />
           </Link>
@@ -123,14 +123,14 @@ function PatientCard({ step, patient, visit, insight, preview }: Card & { step: 
       <div className="text-sm">
         <p className="font-semibold tabular-nums">{when(visit?.startsAt ?? patient.lastMessageAt ?? patient.createdAt)}</p>
         {treatment && <p>{treatment}{visit?.sessionNo && `, session ${visit.sessionNo}`}</p>}
-        {early && preview && <p className="mt-0.5 line-clamp-2 break-words text-muted">&ldquo;{preview}&rdquo;</p>}
+        {chats && early && preview && <p className="mt-0.5 line-clamp-2 break-words text-muted">&ldquo;{preview}&rdquo;</p>}
       </div>
       <p className="flex flex-wrap gap-1.5 text-xs font-medium empty:hidden">
         {insight && <InquiryBadge {...insight} />}
         {visit?.walkIn && <span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-violet-800">Walk-in</span>}
         {visit && <CallBadge visit={visit} />}
         <TravelBadge city={patient.city} />
-        {patient.needsFollowUp && <Link href={`/inbox?chat=${patient.id}`} className="rounded-full bg-gold px-2.5 py-0.5 text-ink hover:underline">Waiting for reply</Link>}
+        {chats && patient.needsFollowUp && <Link href={`/inbox?chat=${patient.id}`} className="rounded-full bg-gold px-2.5 py-0.5 text-ink hover:underline">Waiting for reply</Link>}
       </p>
       <div className="mt-auto flex flex-wrap gap-1.5 empty:hidden">
         {visit?.status === "scheduled" && (
@@ -142,7 +142,7 @@ function PatientCard({ step, patient, visit, insight, preview }: Card & { step: 
         {visit?.status === "arrived" && <StatusButton id={visit.id} status="visited" label="Visit done" />}
         {(early || step === "no_show") && (
           <>
-            <Link href={`/patients/${patient.id}#book`} className="btn btn-sm">Book</Link>
+            <Link href={`/patients/${patient.id}?tab=book`} className="btn btn-sm">Book</Link>
             <form action={markArrived}>
               <input type="hidden" name="id" value={patient.id} />
               <button className="btn btn-sm">Arrived</button>
@@ -155,7 +155,7 @@ function PatientCard({ step, patient, visit, insight, preview }: Card & { step: 
 }
 
 /** One step with its clients: a few in the overview, or a whole page of them. */
-export function StepSection({ step, cards, total, href, children }: { step: Step; cards: Card[]; total: number; href?: string; children?: React.ReactNode }) {
+export function StepSection({ step, chats, cards, total, href, children }: { step: Step; chats: boolean; cards: Card[]; total: number; href?: string; children?: React.ReactNode }) {
   const { label, hint, tone } = STEPS[step];
   return (
     <section aria-label={label} className={`card tone-soft flex animate-reveal flex-col overflow-hidden ${tone}`}>
@@ -170,7 +170,7 @@ export function StepSection({ step, cards, total, href, children }: { step: Step
         <Empty>No clients</Empty>
       ) : (
         <ul className={`grid gap-2.5 p-3 ${href ? "" : "sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"}`}>
-          {cards.map((card) => <PatientCard key={card.patient.id} step={step} {...card} />)}
+          {cards.map((card) => <PatientCard key={card.patient.id} step={step} chats={chats} {...card} />)}
         </ul>
       )}
       {href && total > cards.length && (

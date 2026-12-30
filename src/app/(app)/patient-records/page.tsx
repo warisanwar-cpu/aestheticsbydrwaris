@@ -1,5 +1,5 @@
 import { and, desc, eq, sql, type SQL } from "drizzle-orm";
-import { CalendarClock, HeartPulse, Pencil, Printer, UserCheck, UserPlus, Wallet } from "lucide-react";
+import { CalendarClock, HeartPulse, Printer, UserCheck, UserPlus, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
@@ -118,7 +118,8 @@ export default async function PatientRecordsPage({ searchParams }: PageProps<"/p
                     <td className="px-4 py-2.5"><span className="flex flex-wrap gap-1.5"><StageBadge stage={patient.stage} /><TravelBadge city={patient.city} /></span></td>
                     <td className="px-4 py-2.5">
                       <span className="flex justify-end gap-1.5">
-                        <Link href={`/patients/${patient.id}`} className="btn btn-sm"><Pencil size={13} /> Edit</Link>
+                        <Link href={`/patients/${patient.id}`} className="btn btn-sm">Open</Link>
+                        <Link href={`/patients/${patient.id}?tab=prescriptions`} className="btn btn-sm">Prescriptions</Link>
                         <Link href={`/patients/${patient.id}/print`} className="btn btn-sm" title="PDF or CSV" aria-label={`PDF or CSV of ${patient.name ?? formatPhone(patient.phone)}`}><Printer size={14} /></Link>
                       </span>
                     </td>

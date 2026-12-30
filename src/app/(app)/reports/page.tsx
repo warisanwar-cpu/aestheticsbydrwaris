@@ -7,6 +7,7 @@ import { TrendChart } from "@/components/trend-chart";
 import { Empty, PageHeader, Section, sourceLabels, StatTile, statusLabels, Tabs } from "@/components/ui";
 import { INTERESTS, TOPICS } from "@/lib/ai-labels";
 import { requireReports } from "@/lib/auth";
+import { readsChats } from "@/lib/roles";
 import { pkr } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { loadMoney, loadReport, type Count } from "@/lib/reports";
@@ -34,6 +35,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   const range = RANGES.find((option) => String(option.days) === days) ?? RANGES[1];
   const report = await loadReport(range.days);
   const money = user.role === "admin" ? await loadMoney(range.days) : null;
+  const chats = readsChats(user.role);
   const { totals } = report;
   const outcome = (key: string) => report.outcomes.find((row) => row.key === key)?.n ?? 0;
   const analysed = sum(report.interest);
@@ -108,9 +110,9 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
             <ul className="divide-y divide-line">
               {report.hotLeads.map((lead) => (
                 <li key={lead.id} className="px-4 py-3">
-                  <Link href={`/inbox?chat=${lead.id}`} className="font-medium hover:text-brand-600 hover:underline">{lead.name ?? formatPhone(lead.phone)}</Link>
+                  <Link href={chats ? `/inbox?chat=${lead.id}` : `/patients/${lead.id}`} className="font-medium hover:text-brand-600 hover:underline">{lead.name ?? formatPhone(lead.phone)}</Link>
                   {lead.name && <span className="ml-2 text-sm text-muted tabular-nums">{formatPhone(lead.phone)}</span>}
-                  <p className="text-sm text-muted">{lead.summary}</p>
+                  {chats && <p className="text-sm text-muted">{lead.summary}</p>}
                 </li>
               ))}
             </ul>

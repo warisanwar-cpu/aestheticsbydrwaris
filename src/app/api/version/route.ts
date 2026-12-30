@@ -2,6 +2,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { messages, patients } from "@/db/schema";
 import { getUser } from "@/lib/auth";
+import { readsChats } from "@/lib/roles";
 import { formatPhone } from "@/lib/phone";
 import { dataVersion } from "@/lib/version";
 
@@ -10,10 +11,12 @@ const STARTED = Date.now();
 
 /** Open pages ask for this every few seconds to know when to update and which message just came. */
 export async function GET() {
-  if (!(await getUser())) return new Response("Sign in first", { status: 401 });
+  const user = await getUser();
+  if (!user) return new Response("Sign in first", { status: 401 });
   const [version, recent] = await Promise.all([
     dataVersion(),
-    db()
+    // Doctors do not read chats, so they get no message popups.
+    !readsChats(user.role) ? [] : db()
       .select({ id: messages.id, patientId: messages.patientId, body: sql<string>`left(${messages.body}, 120)`, name: patients.name, phone: patients.phone })
       .from(messages)
       .innerJoin(patients, eq(patients.id, messages.patientId))

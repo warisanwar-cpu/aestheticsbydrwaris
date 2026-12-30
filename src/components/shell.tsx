@@ -17,6 +17,7 @@ export function Shell({
   waiting,
   unread,
   version,
+  requests,
   children,
 }: {
   clinic: { name: string; address: string; mapUrl: string };
@@ -24,6 +25,7 @@ export function Shell({
   waiting: number;
   unread: number;
   version: string;
+  requests: number;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -38,7 +40,7 @@ export function Shell({
         <Link href="/" onClick={() => setOpen(false)} className="block rounded-2xl bg-white p-3">
           <Image src="/logo.webp" alt="Dr. Waris Anwar Aesthetics" width={350} height={86} priority unoptimized className="h-auto w-full" />
         </Link>
-        <Nav role={user.role} waiting={waiting} unread={unread} onNavigate={() => setOpen(false)} />
+        <Nav role={user.role} waiting={waiting} unread={unread} requests={requests} onNavigate={() => setOpen(false)} />
         <button type="button" onClick={() => setOpen(false)} className="mt-3 flex min-h-10 items-center justify-center gap-2 rounded-2xl bg-white/10 text-sm lg:hidden">
           <X size={16} /> Close menu
         </button>

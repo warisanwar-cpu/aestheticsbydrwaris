@@ -1,4 +1,4 @@
-import { Pill, Printer, TriangleAlert } from "lucide-react";
+import { FileDown, Pill, Printer, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { addPrescription, deletePrescription, savePrescription } from "@/app/(app)/actions";
 import type { Medicine, Prescription } from "@/db/schema";
@@ -12,7 +12,9 @@ const FREQUENCIES = ["Once a day", "Twice a day", "Three times a day", "Four tim
 /** "1 tablet · Twice a day · 7 days · After food" */
 export const howToTake = (medicine: Medicine) => [medicine.dose, medicine.frequency, medicine.duration, medicine.instructions].filter(Boolean).join(" · ");
 
-function Fields({ prescription, doctor, medicalHistory }: { prescription?: Prescription; doctor: string; medicalHistory: string | null }) {
+type Defaults = { procedure: string; nextVisit: string };
+
+function Fields({ prescription, defaults, doctor, medicalHistory }: { prescription?: Prescription; defaults?: Defaults; doctor: string; medicalHistory: string | null }) {
   const id = prescription ? `rx${prescription.id}` : "rx-new";
   return (
     <>
@@ -28,6 +30,11 @@ function Fields({ prescription, doctor, medicalHistory }: { prescription?: Presc
           <input className="input" id={`${id}-doctor`} name="doctor" list="doctors" defaultValue={prescription?.doctor ?? doctor} required />
         </div>
         <div>
+          <label className="label" htmlFor={`${id}-procedure`}>Procedure</label>
+          <input className="input" id={`${id}-procedure`} name="procedure" list="rx-procedures" dir="auto" defaultValue={prescription ? (prescription.procedure ?? "") : defaults?.procedure} />
+          {defaults?.procedure && <p className="mt-1.5 text-sm text-muted">Filled in from the appointment.</p>}
+        </div>
+        <div className="sm:col-span-2">
           <label className="label" htmlFor={`${id}-diagnosis`}>Diagnosis</label>
           <input className="input" id={`${id}-diagnosis`} name="diagnosis" dir="auto" defaultValue={prescription?.diagnosis ?? ""} />
         </div>
@@ -38,9 +45,9 @@ function Fields({ prescription, doctor, medicalHistory }: { prescription?: Presc
         <textarea className="input" id={`${id}-advice`} name="advice" rows={3} dir="auto" defaultValue={prescription?.advice ?? ""} />
       </div>
       <div>
-        <label className="label" htmlFor={`${id}-next`}>Come back on</label>
-        <input className="input sm:max-w-56" id={`${id}-next`} name="nextVisit" type="date" defaultValue={prescription?.nextVisit ?? ""} />
-        <p className="mt-1.5 text-sm text-muted">Only printed on the prescription. Add the appointment separately.</p>
+        <label className="label" htmlFor={`${id}-next`}>Next visit date</label>
+        <input className="input sm:max-w-56" id={`${id}-next`} name="nextVisit" type="date" defaultValue={prescription ? (prescription.nextVisit ?? "") : defaults?.nextVisit} />
+        <p className="mt-1.5 text-sm text-muted">{defaults?.nextVisit ? "Filled in from the next appointment. Changing it here does not move the appointment." : "Only printed on the prescription. Add the appointment separately."}</p>
       </div>
     </>
   );
@@ -50,6 +57,8 @@ export function PrescriptionsSection({
   patientId,
   prescriptions,
   medicineNames,
+  procedures,
+  defaults,
   medicalHistory,
   doctor,
   isPatient,
@@ -59,6 +68,8 @@ export function PrescriptionsSection({
   patientId: number;
   prescriptions: Prescription[];
   medicineNames: string[];
+  procedures: string[];
+  defaults: Defaults;
   medicalHistory: string | null;
   doctor: string;
   isPatient: boolean;
@@ -68,6 +79,7 @@ export function PrescriptionsSection({
   return (
     <Section title="Prescriptions" icon={Pill} tone="green" aside={prescriptions.length > 0 && <strong className="tabular-nums">{prescriptions.length}</strong>}>
       <datalist id="medicines">{medicineNames.map((name) => <option key={name} value={name} />)}</datalist>
+      <datalist id="rx-procedures">{procedures.map((name) => <option key={name} value={name} />)}</datalist>
       <datalist id="frequencies">{FREQUENCIES.map((name) => <option key={name} value={name} />)}</datalist>
       {!prescriptions.length && <Empty>{isPatient ? "No prescriptions yet." : "Prescriptions can be added once an appointment is booked."}</Empty>}
       <ul className="divide-y divide-line">
@@ -78,8 +90,12 @@ export function PrescriptionsSection({
                 <p className="font-semibold tabular-nums">{formatDateTime(prescription.createdAt)}</p>
                 <p className="text-sm break-words text-muted">{[prescription.doctor, prescription.diagnosis].filter(Boolean).join(" · ")}</p>
               </div>
-              <Link href={`/patients/${patientId}/prescriptions/${prescription.id}/print`} className="btn btn-sm"><Printer size={14} /> Print or PDF</Link>
+              <div className="flex flex-wrap gap-2">
+                <Link href={`/patients/${patientId}/prescriptions/${prescription.id}/print?save=1`} className="btn btn-sm"><FileDown size={14} /> Export PDF</Link>
+                <Link href={`/patients/${patientId}/prescriptions/${prescription.id}/print`} className="btn btn-sm"><Printer size={14} /> View and print</Link>
+              </div>
             </div>
+            {prescription.procedure && <p className="mt-2 text-sm break-words" dir="auto"><span className="text-muted">Procedure:</span> <strong>{prescription.procedure}</strong></p>}
             {prescription.medicines.length > 0 && (
               <ol className="mt-3 space-y-1.5">
                 {prescription.medicines.map((medicine, i) => (
@@ -91,7 +107,7 @@ export function PrescriptionsSection({
               </ol>
             )}
             {prescription.advice && <p className="mt-2 text-sm break-words whitespace-pre-wrap">{prescription.advice}</p>}
-            {prescription.nextVisit && <p className="mt-2 text-sm font-medium">Come back on {formatDate(new Date(`${prescription.nextVisit}T12:00:00+05:00`))}</p>}
+            {prescription.nextVisit && <p className="mt-2 text-sm font-medium">Next visit: {formatDate(new Date(`${prescription.nextVisit}T12:00:00+05:00`))}</p>}
             <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
               {canWrite && (
                 <details className="open:basis-full">
@@ -116,10 +132,10 @@ export function PrescriptionsSection({
       </ul>
       {canWrite && isPatient && (
         // A new key after each save starts again with one empty medicine.
-        <details key={prescriptions.at(-1)?.id ?? 0} className="border-t border-line p-4">
+        <details id="new-prescription" key={prescriptions.at(-1)?.id ?? 0} className="scroll-mt-36 border-t border-line p-4">
           <summary className="font-semibold">Add a prescription</summary>
           <ActionForm action={addPrescription.bind(null, patientId)} submit="Add prescription" className="mt-4 space-y-4">
-            <Fields doctor={doctor} medicalHistory={medicalHistory} />
+            <Fields defaults={defaults} doctor={doctor} medicalHistory={medicalHistory} />
           </ActionForm>
         </details>
       )}

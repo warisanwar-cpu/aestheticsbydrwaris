@@ -102,8 +102,8 @@ export default async function PrintPage({ params, searchParams }: PageProps<"/pa
         />
         <Table
           title="Prescriptions"
-          head={["Date", "Diagnosis", "Medicines", "Doctor"]}
-          rows={file.prescriptions.map((item) => [formatDateTime(item.createdAt), item.diagnosis, item.medicines.map((medicine) => [medicine.name, howToTake(medicine)].filter(Boolean).join(": ")).join("\n"), item.doctor])}
+          head={["Date", "Procedure", "Diagnosis", "Medicines", "Next visit", "Doctor"]}
+          rows={file.prescriptions.map((item) => [formatDateTime(item.createdAt), item.procedure, item.diagnosis, item.medicines.map((medicine) => [medicine.name, howToTake(medicine)].filter(Boolean).join(": ")).join("\n"), item.nextVisit && formatDate(new Date(`${item.nextVisit}T12:00:00+05:00`)), item.doctor])}
         />
         <Table title="Coming appointments" head={["Date", "Treatment", "Doctor"]} rows={file.upcoming.map((visit) => [formatDateTime(visit.startsAt), title(visit), visit.doctor])} />
         <Table

@@ -1,9 +1,9 @@
 "use client";
 
-import { Banknote, BarChart3, CalendarDays, CircleUserRound, ClipboardList, Columns3, HeartPulse, LayoutDashboard, MessagesSquare, Settings, UserCog, Users } from "lucide-react";
+import { Banknote, BarChart3, CalendarDays, CircleUserRound, ClipboardList, Columns3, HeartPulse, LayoutDashboard, MessageCircleQuestionMark, MessagesSquare, Settings, UserCog, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { seesReports, type Role } from "@/lib/roles";
+import { readsChats, seesReports, type Role } from "@/lib/roles";
 
 const groups = [
   { title: "", items: [{ href: "/", label: "Dashboard", icon: LayoutDashboard, color: "bg-brand-500 text-white" }] },
@@ -16,6 +16,7 @@ const groups = [
       { href: "/visits", label: "Visits", icon: ClipboardList, color: "bg-lime-700 text-white" },
       { href: "/patients", label: "Clients", icon: Users, color: "bg-leaf text-white" },
       { href: "/patient-records", label: "Patients", icon: HeartPulse, color: "bg-pink-600 text-white" },
+      { href: "/chat-requests", label: "Chat requests", icon: MessageCircleQuestionMark, color: "bg-amber-700 text-white" },
     ],
   },
 ];
@@ -25,7 +26,7 @@ const adminItems = [{ href: "/payments", label: "Payments", icon: Banknote, colo
 
 const profileItem = { href: "/profile", label: "My profile", icon: CircleUserRound, color: "bg-cyan-700 text-white" };
 
-export function Nav({ role, waiting, unread, onNavigate }: { role: Role; waiting: number; unread: number; onNavigate: () => void }) {
+export function Nav({ role, waiting, unread, requests, onNavigate }: { role: Role; waiting: number; unread: number; requests: number; onNavigate: () => void }) {
   const path = usePathname();
   const shown = [...groups, ...(seesReports(role) ? [reportsGroup] : []), { title: role === "admin" ? "Admin" : "Account", items: [...(role === "admin" ? adminItems : []), profileItem] }];
   return (
@@ -34,7 +35,7 @@ export function Nav({ role, waiting, unread, onNavigate }: { role: Role; waiting
         <div key={group.title}>
           {group.title && <p className="mb-1.5 px-3 text-xs font-semibold text-white/60">{group.title}</p>}
           <ul className="space-y-0.5">
-            {group.items.map(({ href, label, icon: Icon, color }) => {
+            {group.items.filter(({ href }) => href !== "/inbox" || readsChats(role)).map(({ href, label, icon: Icon, color }) => {
               const active = href === "/" ? path === "/" : path.startsWith(href);
               return (
                 <li key={href}>
@@ -50,6 +51,9 @@ export function Nav({ role, waiting, unread, onNavigate }: { role: Role; waiting
                       <Icon size={15} />
                     </span>
                     <span className="flex-1">{label}</span>
+                    {href === "/chat-requests" && requests > 0 && readsChats(role) && (
+                      <span title="Doctors waiting for a chat" className="rounded-full bg-gold px-2 text-xs font-bold text-ink">{requests} new</span>
+                    )}
                     {href === "/inbox" && unread > 0 && (
                       <span title="Chats with new messages" className="rounded-full bg-green-600 px-2 text-xs font-bold text-white">{unread} new</span>
                     )}

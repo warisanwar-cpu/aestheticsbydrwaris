@@ -9,7 +9,8 @@ import { requireUser } from "@/lib/auth";
 import { syncIsStale } from "@/lib/google-sync";
 import { listAppointments, toCall } from "@/lib/queries";
 import { countHotLeads } from "@/lib/reports";
-import { seesReports } from "@/lib/roles";
+import { countPendingRequests } from "@/lib/chat-access";
+import { readsChats, seesReports } from "@/lib/roles";
 import { clinicDay, dayRange, formatDate, greeting } from "@/lib/time";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -31,12 +32,14 @@ export default async function Dashboard() {
   ]);
 
   const now = new Date();
+  const chats = readsChats(user.role);
+  const requests = chats ? await countPendingRequests() : 0;
   const stale = user.role === "admin" && (await syncIsStale());
   const visitsToday = todayRows.filter((row) => row.status !== "cancelled").length;
   const stats = [
     { label: "Visits today", value: visitsToday, href: "/appointments", icon: CalendarDays, tone: "blue" },
     { label: "New clients today", value: newToday.n, href: "/patients", icon: UserPlus, tone: "orange" },
-    { label: "Waiting for a reply", value: waiting.n, href: "/inbox?filter=waiting", icon: MessagesSquare, tone: "gold" },
+    { label: "Waiting for a reply", value: waiting.n, href: chats ? "/inbox?filter=waiting" : undefined, icon: MessagesSquare, tone: "gold" },
     { label: "Visits done this month", value: visits.n, href: "/patients?stage=visited", icon: CircleCheck, tone: "green" },
   ] as const;
 
@@ -55,7 +58,7 @@ export default async function Dashboard() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link href="/inbox" className="btn"><MessagesSquare size={16} /> Open inbox</Link>
+            {chats && <Link href="/inbox" className="btn"><MessagesSquare size={16} /> Open inbox</Link>}
             <Link href="/patients/new?walkIn=1" className="btn-primary"><UserPlus size={16} /> Add walk-in</Link>
           </div>
         </div>
@@ -71,6 +74,13 @@ export default async function Dashboard() {
         <p role="alert" className="mb-6 rounded-3xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
           New data from Google has stopped coming in, so recent chats or bookings may be missing.{" "}
           <Link href="/import" className="font-semibold underline">See what is wrong</Link>
+        </p>
+      )}
+
+      {requests > 0 && (
+        <p className="mb-6 rounded-3xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          {plural(requests, "chat request")} from doctors {requests === 1 ? "is" : "are"} waiting for an answer.{" "}
+          <Link href="/chat-requests" className="font-semibold underline">Answer now</Link>
         </p>
       )}
 

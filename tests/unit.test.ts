@@ -7,6 +7,7 @@ import { inquiryOf } from "../src/lib/ai-labels";
 import { parseCsv, toCsv } from "../src/lib/csv";
 import { formatPhone, normalizePhone } from "../src/lib/phone";
 import { clinicDay, dayRange, isDay, parseClinicDateTime, sessionDates, shiftDay } from "../src/lib/time";
+import { prescriptionDefaults } from "../src/lib/prescription";
 
 test("phone formats all map to WhatsApp's form", () => {
   for (const raw of ["03001234567", "0300-1234567", "+92 300 1234567", "923001234567", "00923001234567", "3001234567", "+92 0300 1234567"]) {
@@ -94,4 +95,14 @@ test("chat history sheet", () => {
   assert.ok("error" in readChatSheet("a,b\n1,2"));
   assert.equal(parseSheetTime("2026-11-01 12:00:00")?.toISOString(), "2026-11-01T07:00:00.000Z");
   assert.equal(parseSheetTime("11/1/2026 12:00:00")?.toISOString(), "2026-11-01T07:00:00.000Z");
+});
+
+test("a new prescription starts with the appointment's procedure and the next visit", () => {
+  const now = new Date("2026-12-30T10:00:00+05:00");
+  const visit = (day: string, status: "scheduled" | "arrived" | "visited" | "cancelled", treatment: string | null, treatmentDone: string | null = null) => ({ startsAt: new Date(`${day}T15:00:00+05:00`), status, treatment, treatmentDone });
+  assert.deepEqual(prescriptionDefaults([], now), { procedure: "", nextVisit: "" });
+  assert.deepEqual(prescriptionDefaults([visit("2026-12-01", "visited", "Botox"), visit("2026-12-30", "arrived", "Hair PRP"), visit("2027-01-30", "scheduled", "Hair PRP")], now), { procedure: "Hair PRP", nextVisit: "2027-01-30" });
+  assert.deepEqual(prescriptionDefaults([visit("2026-12-20", "visited", "Botox", "Botox forehead"), visit("2027-01-02", "cancelled", "HIFU")], now), { procedure: "Botox forehead", nextVisit: "" });
+  // Only a coming booking: it gives the procedure, and is not also the visit after it.
+  assert.deepEqual(prescriptionDefaults([visit("2027-01-05", "scheduled", "HIFU")], now), { procedure: "HIFU", nextVisit: "" });
 });

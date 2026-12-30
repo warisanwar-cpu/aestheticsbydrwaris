@@ -11,7 +11,7 @@ import { Empty, KindBadge, PageHeader, StageBadge, stageTone, Tabs } from "@/com
 import { db } from "@/db";
 import { insights, patients } from "@/db/schema";
 import type { Inquiry, Interest } from "@/lib/ai-labels";
-import { requireUser } from "@/lib/auth";
+import { requireChats } from "@/lib/auth";
 import { formatPhone } from "@/lib/phone";
 import { unreadOf } from "@/lib/unread";
 import { chatTimes, inquiryFilter, kind, listMessages } from "@/lib/queries";
@@ -22,7 +22,7 @@ export const metadata: Metadata = { title: "Inbox" };
 const CHAT_LIMIT = 100;
 
 export default async function InboxPage({ searchParams }: PageProps<"/inbox">) {
-  const user = await requireUser();
+  const user = await requireChats();
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.trim() : "";
   const waiting = params.filter === "waiting";

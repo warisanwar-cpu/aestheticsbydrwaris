@@ -2,14 +2,17 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { messages } from "@/db/schema";
 import { getUser } from "@/lib/auth";
+import { canReadChat } from "@/lib/chat-access";
 import { googleFetch } from "@/lib/google";
 
-/** Shows a patient's photo from Google Drive to signed-in staff only. */
+/** Shows a patient's photo from Google Drive to signed-in users who may read that chat. */
 export async function GET(_: Request, { params }: RouteContext<"/api/images/[id]">) {
-  if (!(await getUser())) return new Response("Sign in first", { status: 401 });
+  const user = await getUser();
+  if (!user) return new Response("Sign in first", { status: 401 });
   const { id } = await params;
   if (!/^\d{1,9}$/.test(id)) return new Response("Not found", { status: 404 });
-  const [message] = await db().select({ file: messages.driveFileId }).from(messages).where(eq(messages.id, Number(id)));
+  const [message] = await db().select({ file: messages.driveFileId, patientId: messages.patientId }).from(messages).where(eq(messages.id, Number(id)));
+  if (message && !(await canReadChat(user, message.patientId))) return new Response("Not allowed", { status: 403 });
   if (!message?.file) return new Response("Not found", { status: 404 });
   try {
     const image = await googleFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(message.file)}`, { alt: "media" });
