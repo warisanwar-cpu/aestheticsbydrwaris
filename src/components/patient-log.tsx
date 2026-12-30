@@ -7,7 +7,7 @@ import { listAppointments } from "@/lib/queries";
 import { formatDate, formatTime } from "@/lib/time";
 import type { AppointmentRow } from "./appointment-list";
 import { Avatar } from "./avatar";
-import { Empty, StatusBadge } from "./ui";
+import { Empty, StatusBadge, statusTone } from "./ui";
 
 /** When the patient came: the recorded time, or else the booked one. */
 export const cameAt = sql`coalesce(${appointments.arrivedAt}, ${appointments.startsAt})`;
@@ -20,14 +20,14 @@ export function VisitTable({ rows, empty }: { rows: AppointmentRow[]; empty: str
   return (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-line text-muted">
+            <thead className="tone-thead">
               <tr>{["Came on", "Patient", "Treatment", "Doctor", "Status", "Paid", "Recorded by", ""].map((name) => <th key={name} className="px-4 py-3 font-medium whitespace-nowrap">{name}</th>)}</tr>
             </thead>
             <tbody className="divide-y divide-line">
               {rows.map((row) => {
                 const at = row.arrivedAt ?? row.startsAt;
                 return (
-                  <tr key={row.id} className="hover:bg-brand-50">
+                  <tr key={row.id} className={`tone-row ${statusTone[row.status]}`}>
                     <td className="px-4 py-2.5 whitespace-nowrap"><strong className="tabular-nums">{formatTime(at)}</strong><span className="block text-xs text-muted">{formatDate(at)}</span></td>
                     <td className="px-4 py-2.5">
                       <Link href={row.patientId ? `/patients/${row.patientId}` : `/appointments/${row.id}`} className="flex items-center gap-2.5 font-semibold hover:text-brand-600">

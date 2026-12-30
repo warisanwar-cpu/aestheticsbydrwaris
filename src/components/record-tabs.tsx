@@ -25,6 +25,8 @@ export type RecordTab = {
   key: string;
   label: string;
   icon: ReactNode;
+  /** Its colour, e.g. "tone-blue". */
+  tone: string;
   count?: number;
   /** Ids inside this tab that a link can lead to, e.g. "?tab=book". */
   places?: string[];
@@ -53,11 +55,11 @@ export function RecordTabs({ tabs }: { tabs: RecordTab[] }) {
             key={tab.key}
             to={tab.key}
             current={tab.key === open}
-            className={`flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3.5 text-sm font-semibold transition ${tab.key === open ? "bg-brand-600 text-white shadow" : "text-ink hover:bg-brand-50"}`}
+            className={`flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3.5 text-sm font-semibold transition ${tab.tone} ${tab.key === open ? "tone-solid shadow" : "tone-soft text-ink hover:shadow-md"}`}
           >
-            {tab.icon}
+            <span className={tab.key === open ? "" : "text-(--tile)"}>{tab.icon}</span>
             {tab.label}
-            {Boolean(tab.count) && <span className={`rounded-full px-2 text-xs font-bold tabular-nums ${tab.key === open ? "bg-white text-brand-700" : "bg-brand-100 text-brand-700"}`}>{tab.count}</span>}
+            {Boolean(tab.count) && <span className={`rounded-full px-2 text-xs font-bold tabular-nums ${tab.key === open ? "bg-white text-ink" : "tone-solid"}`}>{tab.count}</span>}
           </TabLink>
         ))}
       </nav>

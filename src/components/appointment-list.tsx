@@ -1,3 +1,4 @@
+import { QuickForm } from "@/components/quick-form";
 import { Phone } from "lucide-react";
 import Link from "next/link";
 import { recordCall, setAppointmentStatus } from "@/app/(app)/actions";
@@ -5,27 +6,27 @@ import type { Appointment, AppointmentStatus } from "@/db/schema";
 import { pkr } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { formatDate, formatDateTime, formatTime } from "@/lib/time";
-import { CallBadge, Empty, StatusBadge, TravelBadge } from "./ui";
+import { CallBadge, Empty, StatusBadge, statusLabels, statusTone, TravelBadge } from "./ui";
 
 export type AppointmentRow = Appointment & { phone: string | null; city: string | null; caller: string | null; marker: string | null; paid: number };
 
 export function StatusButton({ id, status, label }: { id: number; status: AppointmentStatus; label: string }) {
   return (
-    <form action={setAppointmentStatus}>
+    <QuickForm action={setAppointmentStatus} done={`Marked as ${statusLabels[status].toLowerCase()}`}>
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="status" value={status} />
       <button className="btn btn-sm">{label}</button>
-    </form>
+    </QuickForm>
   );
 }
 
 export function CallButton({ id, result, label }: { id: number; result: "confirmed" | "no_answer"; label: string }) {
   return (
-    <form action={recordCall}>
+    <QuickForm action={recordCall} done={result === "confirmed" ? "Booking confirmed" : "Saved: no answer"}>
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="result" value={result} />
       <button className="btn btn-sm">{label}</button>
-    </form>
+    </QuickForm>
   );
 }
 
@@ -52,7 +53,7 @@ export function AppointmentList({
   return (
     <ul className="divide-y divide-line">
       {rows.map((row) => (
-        <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+        <li key={row.id} className={`tone-row flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 ${statusTone[row.status]}`}>
           {selectable && <input type="checkbox" name="ids" value={row.id} form="bulk-mark" aria-label={`Select ${row.bookedName}`} className="size-4 accent-brand-600" />}
           <div className={showDate ? "w-36" : "w-20"}>
             <p className="font-semibold tabular-nums">{formatTime(row.startsAt)}</p>

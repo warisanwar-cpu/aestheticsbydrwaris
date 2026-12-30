@@ -7,7 +7,7 @@ import { inquiryOf } from "../src/lib/ai-labels";
 import { parseCsv, toCsv } from "../src/lib/csv";
 import { formatPhone, normalizePhone } from "../src/lib/phone";
 import { clinicDay, dayRange, isDay, parseClinicDateTime, sessionDates, shiftDay } from "../src/lib/time";
-import { prescriptionDefaults } from "../src/lib/prescription";
+import { prescriptionDefaults, visitsOf } from "../src/lib/prescription";
 
 test("phone formats all map to WhatsApp's form", () => {
   for (const raw of ["03001234567", "0300-1234567", "+92 300 1234567", "923001234567", "00923001234567", "3001234567", "+92 0300 1234567"]) {
@@ -101,8 +101,8 @@ test("a new prescription starts with the appointment's procedure and the next vi
   const now = new Date("2026-12-30T10:00:00+05:00");
   const visit = (day: string, status: "scheduled" | "arrived" | "visited" | "cancelled", treatment: string | null, treatmentDone: string | null = null) => ({ startsAt: new Date(`${day}T15:00:00+05:00`), status, treatment, treatmentDone });
   const prescriptionStart = (...args: Parameters<typeof prescriptionDefaults>) => {
-    const { procedure, nextVisit } = prescriptionDefaults(...args);
-    return { procedure, nextVisit };
+    const { procedure, comingVisits } = prescriptionDefaults(...args);
+    return { procedure, nextVisit: comingVisits[0]?.at ?? "" };
   };
   assert.deepEqual(prescriptionStart([], null, now), { procedure: "", nextVisit: "" });
   assert.deepEqual(prescriptionStart([visit("2026-12-01", "visited", "Botox"), visit("2026-12-30", "arrived", "Hair PRP"), visit("2027-01-30", "scheduled", "Hair PRP")], null, now), { procedure: "Hair PRP", nextVisit: "2027-01-30" });
@@ -115,6 +115,11 @@ test("a new prescription starts with the appointment's procedure and the next vi
   assert.equal(prescriptionDefaults([visit("2027-01-05", "scheduled", "HIFU")], null, now).firstVisit, "2027-01-05");
   assert.equal(prescriptionDefaults([visit("2026-11-01", "cancelled", null), visit("2026-12-20", "visited", null), visit("2027-01-05", "scheduled", null)], null, now).firstVisit, "2026-12-20");
   assert.deepEqual(prescriptionDefaults([visit("2027-02-05", "scheduled", "HIFU"), visit("2027-01-05", "scheduled", null)], null, now).comingVisits, [
-    { at: "2027-02-05T10:00:00.000Z", treatment: "HIFU" },
+    { at: "2027-02-05", treatment: "HIFU" },
+  ]);
+  // Saved before next visits were days, with a separate next visit.
+  assert.deepEqual(visitsOf({ nextVisit: "2027-01-01", comingVisits: [{ at: "2027-02-05T10:00:00.000Z", treatment: "HIFU" }] }), [
+    { at: "2027-01-01", treatment: null },
+    { at: "2027-02-05", treatment: "HIFU" },
   ]);
 });

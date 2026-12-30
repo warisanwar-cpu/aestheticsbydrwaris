@@ -10,7 +10,6 @@ import { destroySession, requireAdmin, requireChats, requirePrescriber, requireU
 import { reanalyse } from "@/lib/insights";
 import { closedReason, nextOpenDay, type Clinic } from "@/lib/clinic";
 import { hashPassword, verifyPassword } from "@/lib/password.mjs";
-import { prescriptionDefaults } from "@/lib/prescription";
 import { getClinic } from "@/lib/settings";
 import { normalizePhone } from "@/lib/phone";
 import { refreshStage } from "@/lib/stage";
@@ -234,11 +233,11 @@ export async function recordCall(data: FormData) {
   refresh();
 }
 
-export async function markMany(data: FormData) {
+export async function markMany(data: FormData): Promise<FormState> {
   const user = await requireUser();
   const status = data.get("status") === "visited" ? "visited" : "no_show";
   const ids = data.getAll("ids").map(Number).filter((value) => Number.isInteger(value) && value > 0);
-  if (!ids.length) return;
+  if (!ids.length) return { error: "Tick at least one appointment first" };
   const rows = await db()
     .update(appointments)
     .set(marked(status, user.id))
@@ -251,6 +250,7 @@ export async function markMany(data: FormData) {
     await reanalyse(patientId);
   }
   refresh();
+  return { success: `${rows.length} marked as ${status === "visited" ? "visited" : "no-show"}` };
 }
 
 export async function saveVisit(visitId: number, _: FormState, data: FormData): Promise<FormState> {
@@ -407,24 +407,33 @@ function prescriptionFields(data: FormData) {
   const doctor = text(data, "doctor").slice(0, 100);
   if (!doctor) return { error: "Enter the doctor" };
   const advice = text(data, "advice") || null;
-  const nextVisit = text(data, "nextVisit") || null;
+  const reasons = data.getAll("visit-for").map((value) => String(value).trim().slice(0, 200));
+  const comingVisits = data
+    .getAll("visit-date")
+    .slice(0, 40)
+    .map((value, i) => ({ at: String(value).trim(), treatment: reasons[i] || null }))
+    .filter((visit) => visit.at || visit.treatment);
+  if (comingVisits.some((visit) => !isDay(visit.at))) return { error: "Choose a date for every next visit" };
+  comingVisits.sort((a, b) => a.at.localeCompare(b.at));
+  const nextVisit = comingVisits[0]?.at ?? null;
   const firstVisit = text(data, "firstVisit") || null;
-  if ([firstVisit, nextVisit].some((day) => day && !isDay(day))) return { error: "Choose a valid date" };
+  if (firstVisit && !isDay(firstVisit)) return { error: "Choose a valid date" };
   const diagnosis = text(data, "diagnosis") || null;
   if (!medicines.length && !advice && !diagnosis && !nextVisit) return { error: "Add a medicine, some advice or a next visit" };
-  return { values: { doctor, medicines, advice, firstVisit, nextVisit, diagnosis, procedure: text(data, "procedure").slice(0, 200) || null } };
+  return { values: { doctor, medicines, advice, firstVisit, nextVisit, comingVisits, diagnosis, procedure: text(data, "procedure").slice(0, 200) || null } };
 }
 
 export async function addPrescription(patientId: number, _: FormState, data: FormData): Promise<FormState> {
   const user = await requirePrescriber();
   const { values, error } = prescriptionFields(data);
   if (!values) return { error };
-  const visits = await db()
-    .select()
+  const [booked] = await db()
+    .select({ id: appointments.id })
     .from(appointments)
-    .where(and(eq(appointments.patientId, patientId), inArray(appointments.status, ["scheduled", "arrived", "visited"])));
-  if (!visits.length) return { error: "Prescriptions can be added once an appointment is booked" };
-  await db().insert(prescriptions).values({ ...values, patientId, createdBy: user.id, comingVisits: prescriptionDefaults(visits, null).comingVisits });
+    .where(and(eq(appointments.patientId, patientId), inArray(appointments.status, ["scheduled", "arrived", "visited"])))
+    .limit(1);
+  if (!booked) return { error: "Prescriptions can be added once an appointment is booked" };
+  await db().insert(prescriptions).values({ ...values, patientId, createdBy: user.id });
   refresh();
   return { success: "Prescription added" };
 }
@@ -457,16 +466,19 @@ export async function requestChat(patientId: number, _: FormState, data: FormDat
 }
 
 /** Staff or an admin share a chat, decline, or stop sharing it. */
-export async function answerChatRequest(data: FormData) {
+export async function answerChatRequest(data: FormData): Promise<FormState> {
   const user = await requireChats();
   const status = (["shared", "declined", "ended"] as const).find((value) => value === data.get("status"));
-  if (!status) return;
-  await db()
+  if (!status) return { error: "Choose an answer" };
+  const [answered] = await db()
     .update(chatRequests)
     .set({ status, answeredBy: user.id, answeredAt: new Date() })
     // Someone else may have answered in the meantime.
-    .where(and(eq(chatRequests.id, id(data)), eq(chatRequests.status, status === "ended" ? "shared" : "pending")));
+    .where(and(eq(chatRequests.id, id(data)), eq(chatRequests.status, status === "ended" ? "shared" : "pending")))
+    .returning({ id: chatRequests.id });
   refresh();
+  if (!answered) return { error: "Someone else has already answered this" };
+  return { success: { shared: "Chat shared", declined: "Request declined", ended: "Chat no longer shared" }[status] };
 }
 
 const MIN_PASSWORD = 8;

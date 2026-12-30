@@ -6,7 +6,7 @@ import { Avatar } from "@/components/avatar";
 import { InquiryBadge } from "@/components/inquiry";
 import { Pages } from "@/components/pages";
 import { pipelineSearch } from "@/components/pipeline";
-import { Empty, PageHeader, Section, StageBadge, StatTile, TravelBadge } from "@/components/ui";
+import { Empty, PageHeader, Section, StageBadge, stageTone, StatTile, TravelBadge } from "@/components/ui";
 import { db } from "@/db";
 import { insights, patients } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -94,12 +94,12 @@ export default async function PatientRecordsPage({ searchParams }: PageProps<"/p
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-line text-muted">
+              <thead className="tone-thead">
                 <tr>{["Patient", "About", "Treatment", "Next appointment", "Last visit", "Visits", "Balance due", "Status", ""].map((name) => <th key={name} className="px-4 py-3 font-medium whitespace-nowrap">{name}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {rows.map(({ patient, ...row }) => (
-                  <tr key={patient.id} className="hover:bg-brand-50">
+                  <tr key={patient.id} className={`tone-row ${stageTone[patient.stage]}`}>
                     <td className="px-4 py-2.5">
                       <Link href={`/patients/${patient.id}`} className="flex items-center gap-2.5 font-semibold hover:text-brand-600">
                         <Avatar name={patient.name} seed={patient.phone} size="size-9" />

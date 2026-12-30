@@ -1,13 +1,15 @@
+import { QuickForm } from "@/components/quick-form";
 import { CalendarDays, ClipboardPlus, FileDown, Pencil, Pill, Printer, Trash2, TriangleAlert } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { addPrescription, deletePrescription, savePrescription } from "@/app/(app)/actions";
 import type { ComingVisit, Medicine, Prescription } from "@/db/schema";
-import type { PrescriptionDefaults } from "@/lib/prescription";
-import { clinicDay, dayText, formatDate, formatDateTime } from "@/lib/time";
+import { visitsOf, type PrescriptionDefaults } from "@/lib/prescription";
+import { clinicDay, dayText, formatDateTime } from "@/lib/time";
 import { ActionForm } from "./action-form";
 import { MedicineRows } from "./medicine-rows";
 import { Empty, Section } from "./ui";
+import { VisitRows } from "./visit-rows";
 
 const FREQUENCIES = ["Once a day", "Twice a day", "Three times a day", "Four times a day", "Every night", "Every other day", "Once a week", "When needed"];
 
@@ -19,7 +21,7 @@ const Visits = ({ visits }: { visits: ComingVisit[] }) => (
   <ul className="flex flex-wrap gap-2">
     {visits.map((visit) => (
       <li key={visit.at} className="flex items-center gap-1.5 rounded-full border border-brand-500/40 bg-white px-3 py-1 text-xs font-semibold text-brand-700">
-        <CalendarDays size={13} aria-hidden /> {formatDate(new Date(visit.at))}{visit.treatment && `, ${visit.treatment}`}
+        <CalendarDays size={13} aria-hidden /> {dayText(visit.at)}{visit.treatment && `, ${visit.treatment}`}
       </li>
     ))}
   </ul>
@@ -27,7 +29,6 @@ const Visits = ({ visits }: { visits: ComingVisit[] }) => (
 
 function Fields({ prescription, defaults, doctor, medicalHistory }: { prescription?: Prescription; defaults?: PrescriptionDefaults; doctor: string; medicalHistory: string | null }) {
   const id = prescription ? `rx${prescription.id}` : "rx-new";
-  const visits = prescription ? prescription.comingVisits : (defaults?.comingVisits ?? []);
   return (
     <>
       {medicalHistory && (
@@ -57,23 +58,12 @@ function Fields({ prescription, defaults, doctor, medicalHistory }: { prescripti
         <textarea className="input" id={`${id}-advice`} name="advice" rows={3} dir="auto" defaultValue={prescription?.advice ?? ""} />
       </div>
       <div className="space-y-3 rounded-2xl border border-brand-500/30 bg-brand-50 p-3">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="label font-semibold" htmlFor={`${id}-first`}>First visit date</label>
-            <input className="input" id={`${id}-first`} name="firstVisit" type="date" defaultValue={prescription ? (prescription.firstVisit ?? "") : defaults?.firstVisit} />
-          </div>
-          <div>
-            <label className="label font-semibold" htmlFor={`${id}-next`}>Next visit date</label>
-            <input className="input" id={`${id}-next`} name="nextVisit" type="date" defaultValue={prescription ? (prescription.nextVisit ?? "") : defaults?.nextVisit} />
-          </div>
+        <div className="sm:max-w-[calc(50%-2rem)]">
+          <label className="label font-semibold" htmlFor={`${id}-first`}>First visit date</label>
+          <input className="input" id={`${id}-first`} name="firstVisit" type="date" defaultValue={prescription ? (prescription.firstVisit ?? "") : defaults?.firstVisit} />
         </div>
-        <p className="text-sm text-muted">{defaults?.firstVisit ? "Filled in from the bookings. You can change them; that does not move an appointment." : "Changing a date here does not move an appointment."}</p>
-        {visits.length > 0 && (
-          <div>
-            <p className="mb-1.5 text-sm font-semibold">Booked visits, also printed</p>
-            <Visits visits={visits} />
-          </div>
-        )}
+        <VisitRows id={id} visits={prescription ? visitsOf(prescription) : (defaults?.comingVisits ?? [])} />
+        <p className="text-sm text-muted">{defaults?.firstVisit ? "Filled in from the bookings. You can change them; that does not book or move an appointment." : "Dates here do not book or move an appointment."}</p>
       </div>
     </>
   );
@@ -161,7 +151,7 @@ export function PrescriptionsSection({
                   {prescription.nextVisit && <span>Next visit: {dayText(prescription.nextVisit)}</span>}
                 </p>
               )}
-              {prescription.comingVisits.length > 0 && <Visits visits={prescription.comingVisits} />}
+              {visitsOf(prescription).some((visit, i) => i > 0 || visit.treatment) && <Visits visits={visitsOf(prescription)} />}
               <div className="flex flex-wrap gap-2 empty:hidden">
                 {canWrite && (
                   <details className="open:basis-full">
@@ -174,10 +164,10 @@ export function PrescriptionsSection({
                 {isAdmin && (
                   <details>
                     <summary className="btn btn-sm"><Trash2 size={13} aria-hidden /> Delete</summary>
-                    <form action={deletePrescription} className="mt-2">
+                    <QuickForm action={deletePrescription} done="Prescription deleted" className="mt-2">
                       <input type="hidden" name="id" value={prescription.id} />
                       <button className="btn btn-sm">Yes, delete</button>
-                    </form>
+                    </QuickForm>
                   </details>
                 )}
               </div>

@@ -1,3 +1,4 @@
+import { QuickForm } from "@/components/quick-form";
 import { asc } from "drizzle-orm";
 import { ShieldCheck, Stethoscope, UserPlus, UserRound, Users } from "lucide-react";
 import type { Metadata } from "next";
@@ -58,20 +59,20 @@ export default async function UsersPage() {
                 </div>
                 <div className="mt-auto flex flex-wrap items-start gap-2 text-sm">
                   {user.id !== admin.id && (
-                    <form action={setUserActive}>
+                    <QuickForm action={setUserActive} done={user.active ? `${user.name} is blocked` : `${user.name} can sign in again`}>
                       <input type="hidden" name="id" value={user.id} />
                       <input type="hidden" name="active" value={String(!user.active)} />
                       <button className="btn btn-sm">{user.active ? "Block" : "Unblock"}</button>
-                    </form>
+                    </QuickForm>
                   )}
                 {user.id !== admin.id && (
                   <details className="open:basis-full">
                     <summary className="btn btn-sm">Change role</summary>
-                    <form action={setUserRole} className="mt-3 flex flex-wrap items-center gap-2">
+                    <QuickForm action={setUserRole} done="Role changed" className="mt-3 flex flex-wrap items-center gap-2">
                       <input type="hidden" name="id" value={user.id} />
                       <select key={user.role} className="input w-auto" name="role" defaultValue={user.role} aria-label={`Role of ${user.name}`}>{roleOptions}</select>
                       <button className="btn">Save role</button>
-                    </form>
+                    </QuickForm>
                   </details>
                 )}
                 <details className="open:basis-full">

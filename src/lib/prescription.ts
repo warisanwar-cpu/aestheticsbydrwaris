@@ -1,7 +1,7 @@
-import type { Appointment, ComingVisit } from "@/db/schema";
+import type { Appointment, ComingVisit, Prescription } from "@/db/schema";
 import { clinicDay } from "./time";
 
-export type PrescriptionDefaults = { procedure: string; firstVisit: string; nextVisit: string; comingVisits: ComingVisit[] };
+export type PrescriptionDefaults = { procedure: string; firstVisit: string; comingVisits: ComingVisit[] };
 type Visit = Pick<Appointment, "status" | "startsAt" | "treatment" | "treatmentDone">;
 
 /**
@@ -16,12 +16,17 @@ export function prescriptionDefaults(visits: Visit[], treatment: string | null, 
   const isToday = (visit: Visit) => clinicDay(visit.startsAt) === today;
   const first = sorted[0];
   const later = sorted.filter((visit) => visit !== first && visit.status === "scheduled" && clinicDay(visit.startsAt) > today);
-  const coming = later[0];
   const current = sorted.findLast((visit) => came(visit) && isToday(visit)) ?? sorted.find(isToday) ?? sorted.findLast(came) ?? sorted.findLast((visit) => clinicDay(visit.startsAt) < today) ?? first;
   return {
     procedure: current?.treatmentDone || current?.treatment || treatment || "",
     firstVisit: first ? clinicDay(first.startsAt) : "",
-    nextVisit: coming ? clinicDay(coming.startsAt) : "",
-    comingVisits: later.slice(0, 12).map((visit) => ({ at: visit.startsAt.toISOString(), treatment: visit.treatment })),
+    comingVisits: later.slice(0, 12).map((visit) => ({ at: clinicDay(visit.startsAt), treatment: visit.treatment })),
   };
+}
+
+/** A saved prescription's next visits by day, earliest first. */
+export function visitsOf({ nextVisit, comingVisits }: Pick<Prescription, "nextVisit" | "comingVisits">): ComingVisit[] {
+  const visits = comingVisits.map((visit) => ({ ...visit, at: visit.at.length > 10 ? clinicDay(new Date(visit.at)) : visit.at }));
+  if (nextVisit && !visits.some((visit) => visit.at === nextVisit)) visits.push({ at: nextVisit, treatment: null });
+  return visits.sort((a, b) => a.at.localeCompare(b.at));
 }

@@ -101,12 +101,12 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-line text-muted">
+              <thead className="tone-thead">
                 <tr>{["Date", "Client", "For", "Paid by", "Received by", "Amount"].map((name) => <th key={name} className="px-4 py-3 font-medium whitespace-nowrap last:text-right">{name}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {rows.map((row) => (
-                  <tr key={row.id} className="hover:bg-brand-50">
+                  <tr key={row.id} className="tone-row tone-green">
                     <td className="px-4 py-2.5 whitespace-nowrap"><strong className="tabular-nums">{formatDate(row.paidAt)}</strong><span className="block text-xs text-muted">{formatTime(row.paidAt)}</span></td>
                     <td className="px-4 py-2.5">
                       <Link href={`/patients/${row.patientId}`} className="flex items-center gap-2.5 font-semibold hover:text-brand-600">

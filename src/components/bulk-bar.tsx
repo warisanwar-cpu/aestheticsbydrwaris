@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { QuickForm } from "./quick-form";
 import { markMany } from "@/app/(app)/actions";
 
 const BULK_FORM = "bulk-mark";
@@ -9,7 +10,7 @@ const BULK_FORM = "bulk-mark";
 export function BulkBar() {
   const [all, setAll] = useState(false);
   return (
-    <form id={BULK_FORM} action={markMany} className="flex flex-wrap items-center gap-2 border-b border-line p-3">
+    <QuickForm id={BULK_FORM} action={markMany} done="Saved" className="tone-soft flex flex-wrap items-center gap-2 border-b border-line p-3">
       <label className="mr-2 flex min-h-10 items-center gap-2 px-1 text-sm font-medium">
         <input
           type="checkbox"
@@ -24,6 +25,6 @@ export function BulkBar() {
       </label>
       <button name="status" value="visited" className="btn-primary">Mark as visited</button>
       <button name="status" value="no_show" className="btn">Mark as no-show</button>
-    </form>
+    </QuickForm>
   );
 }

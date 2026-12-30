@@ -9,8 +9,9 @@ import { db } from "@/db";
 import { patients, prescriptions } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { formatPhone } from "@/lib/phone";
+import { visitsOf } from "@/lib/prescription";
 import { getClinic } from "@/lib/settings";
-import { dayText, formatDate, formatDateTime } from "@/lib/time";
+import { dayText, formatDate } from "@/lib/time";
 
 type Props = PageProps<"/patients/[id]/prescriptions/[prescriptionId]/print">;
 
@@ -38,6 +39,7 @@ export default async function PrescriptionPrintPage({ params, searchParams }: Pr
   if (!row) notFound();
   const { patient, rx } = row;
   const clinic = await getClinic();
+  const visits = visitsOf(rx);
   const facts = [
     ["Patient", patient.name ?? "-"],
     ["Age and gender", [patient.age && `${patient.age} years`, patient.gender].filter(Boolean).join(", ") || "-"],
@@ -59,7 +61,7 @@ export default async function PrescriptionPrintPage({ params, searchParams }: Pr
           </div>
         </header>
         <div aria-hidden className="h-1.5 bg-gold" />
-        <Image src="/logo.webp" alt="" aria-hidden width={350} height={86} unoptimized className="pointer-events-none absolute top-1/2 left-1/2 h-auto w-3/4 -translate-x-1/2 opacity-[0.06]" />
+        <Image src="/logo.webp" alt="" aria-hidden width={350} height={86} unoptimized className="pointer-events-none absolute top-2/3 left-1/2 h-auto w-3/4 -translate-x-1/2 opacity-[0.06]" />
         <div className="relative flex flex-1 flex-col p-4 sm:p-8 print:p-8">
           <dl className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-2xl border border-brand-500/30 bg-brand-50 p-4 text-sm sm:grid-cols-4 print:grid-cols-4">
             {facts.map(([label, value]) => (
@@ -95,15 +97,15 @@ export default async function PrescriptionPrintPage({ params, searchParams }: Pr
               <p className="text-sm break-words whitespace-pre-wrap" dir="auto">{rx.advice}</p>
             </section>
           )}
-          {(rx.firstVisit || rx.nextVisit || rx.comingVisits.length > 0) && (
+          {(rx.firstVisit || visits.length > 0) && (
             <section className="mt-6 break-inside-avoid rounded-2xl border border-brand-500 bg-brand-50 p-4 text-sm">
               {rx.firstVisit && <p>First visit: <strong>{dayText(rx.firstVisit)}</strong></p>}
-              {rx.nextVisit && <p className="text-base">Next visit: <strong className="text-brand-700">{dayText(rx.nextVisit)}</strong></p>}
-              {rx.comingVisits.length > 0 && (
+              {visits[0] && <p className="text-base">Next visit: <strong className="text-brand-700">{dayText(visits[0].at)}</strong>{visits[0].treatment && `, ${visits[0].treatment}`}</p>}
+              {visits.length > 1 && (
                 <>
-                  <p className="mt-1 text-xs font-semibold text-brand-700">Booked visits</p>
+                  <p className="mt-1 text-xs font-semibold text-brand-700">After that</p>
                   <ul className="mt-1 grid gap-x-6 gap-y-0.5 sm:grid-cols-2 print:grid-cols-2">
-                    {rx.comingVisits.map((visit) => <li key={visit.at}>{formatDateTime(new Date(visit.at))}{visit.treatment && `, ${visit.treatment}`}</li>)}
+                    {visits.slice(1).map((visit, i) => <li key={i}>{dayText(visit.at)}{visit.treatment && `, ${visit.treatment}`}</li>)}
                   </ul>
                 </>
               )}

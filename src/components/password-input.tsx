@@ -7,7 +7,7 @@ export function PasswordInput(props: Omit<ComponentProps<"input">, "type" | "cla
   const [visible, setVisible] = useState(false);
   return (
     <div className="relative">
-      <input name="password" required {...props} type={visible ? "text" : "password"} className="input pr-11" />
+      <input name="password" required {...props} type={visible ? "text" : "password"} className="input min-h-12 pr-11" />
       <button
         type="button"
         onClick={() => setVisible(!visible)}

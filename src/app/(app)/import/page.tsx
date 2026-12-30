@@ -1,3 +1,4 @@
+import { QuickForm } from "@/components/quick-form";
 import { count, eq, isNotNull, max } from "drizzle-orm";
 import { FileUp, RefreshCw } from "lucide-react";
 import type { Metadata } from "next";
@@ -67,7 +68,7 @@ export default async function GoogleDataPage({ searchParams }: PageProps<"/impor
               <>
                 {/* A plain link: this leaves the app for Google's sign-in page. */}
                 <a href="/api/google/connect" className={account ? "btn" : "btn-primary"}>{account ? "Connect again" : "Connect Google"}</a>
-                {account && <form action={syncNow}><button className="btn-primary">Sync now</button></form>}
+                {account && <QuickForm action={syncNow} done="Google data checked"><button className="btn-primary">Sync now</button></QuickForm>}
                 <p className="text-sm text-muted">Read-only. Updates every minute.</p>
               </>
             ) : (

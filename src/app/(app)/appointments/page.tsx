@@ -7,7 +7,7 @@ import { Avatar } from "@/components/avatar";
 import { BulkBar } from "@/components/bulk-bar";
 import { Pages } from "@/components/pages";
 import { MonthCalendar, monthRange } from "@/components/month-calendar";
-import { CallBadge, Empty, PageHeader, Section, StatusBadge, statusLabels, Tabs, TravelBadge } from "@/components/ui";
+import { CallBadge, Empty, PageHeader, Section, StatusBadge, statusLabels, statusTone, Tabs, TravelBadge } from "@/components/ui";
 import { db } from "@/db";
 import { appointments, patients, type AppointmentStatus } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -216,12 +216,12 @@ async function AllView({ params, page, coming }: { params: Params; page: number;
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-line text-muted">
+            <thead className="tone-thead">
               <tr>{["Date and time", "Client", "Treatment", "Doctor", "Status", "Paid", ""].map((name) => <th key={name} className="px-4 py-2.5 font-medium whitespace-nowrap">{name}</th>)}</tr>
             </thead>
             <tbody className="divide-y divide-line">
               {rows.map((row) => (
-                <tr key={row.id} className="hover:bg-brand-50">
+                <tr key={row.id} className={`tone-row ${statusTone[row.status]}`}>
                   <td className="px-4 py-2 whitespace-nowrap"><strong className="tabular-nums">{formatTime(row.startsAt)}</strong><span className="block text-xs text-muted">{formatDate(row.startsAt)}</span></td>
                   <td className="px-4 py-2">
                     <Link href={row.patientId ? `/patients/${row.patientId}` : `/appointments/${row.id}`} className="flex items-center gap-2.5 font-semibold hover:text-brand-600">

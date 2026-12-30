@@ -9,6 +9,7 @@ import { ROLES, type Role } from "@/lib/roles";
 import { Avatar } from "./avatar";
 import { LiveRefresh } from "./live-refresh";
 import { Nav } from "./nav";
+import { Toasts } from "./toasts";
 
 /** Dark menu on the left (a drawer on phones) and a bar with the account on top. */
 export function Shell({
@@ -70,6 +71,7 @@ export function Shell({
           </form>
         </div>
       </header>
+      <Toasts />
       <main className="mx-auto max-w-[96rem] px-3 pt-6 pb-10 sm:px-5 lg:px-6">{children}</main>
     </div>
   );

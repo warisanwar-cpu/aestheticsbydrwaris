@@ -155,6 +155,7 @@ export const payments = pgTable(
 
 /** `start` is a day like 2026-12-30; prescriptions from before it existed have none. */
 export type Medicine = { name: string; dose: string; frequency: string; start?: string; duration: string; instructions: string };
+/** `at` is a day; the first prescriptions saved a full time instead. See `visitsOf`. */
 export type ComingVisit = { at: string; treatment: string | null };
 
 export const prescriptions = pgTable(
@@ -173,7 +174,7 @@ export const prescriptions = pgTable(
     // Both are printed on the prescription; changing them does not change an appointment.
     firstVisit: date("first_visit"),
     nextVisit: date("next_visit"),
-    // The bookings after this day, as they were when it was written.
+    // All next visits, earliest first; the first one is also `nextVisit`.
     comingVisits: jsonb("coming_visits").$type<ComingVisit[]>().notNull().default([]),
     createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: time("created_at").notNull().defaultNow(),

@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { InquiryBadge, InquiryFilters } from "@/components/inquiry";
-import { Empty, KindBadge, kinds, PageHeader, sourceLabels, StageBadge, stageLabels, Tabs, TravelBadge } from "@/components/ui";
+import { Empty, KindBadge, kinds, PageHeader, sourceLabels, StageBadge, stageLabels, stageTone, Tabs, TravelBadge } from "@/components/ui";
 import { db } from "@/db";
 import { insights, patients, type Stage } from "@/db/schema";
 import type { Inquiry, Interest } from "@/lib/ai-labels";
@@ -88,12 +88,12 @@ export default async function PatientsPage({ searchParams }: PageProps<"/patient
         <Tabs items={tabs.map((tab) => ({ href: link({ stage: tab.value }), label: tab.label, active: tab.value === filter }))} />
       </div>
       <InquiryFilters type={inquiry.type} interest={inquiry.interest} link={link} />
-      <div className="card overflow-x-auto">
+      <div className="card tone-card tone-orange overflow-x-auto">
         {rows.length === 0 ? (
           <Empty>Nobody found.</Empty>
         ) : (
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-line bg-gradient-to-r from-leaf/20 to-leaf/5">
+            <thead className="tone-thead">
               <tr>
                 {["Name", "Type", "Phone", "Inquiry", "Treatment", "Source", "Status", "Added"].map((heading) => (
                   <th key={heading} className="px-4 py-3 font-medium">{heading}</th>
@@ -102,7 +102,7 @@ export default async function PatientsPage({ searchParams }: PageProps<"/patient
             </thead>
             <tbody className="divide-y divide-line">
               {rows.map((p) => (
-                <tr key={p.id} className="hover:bg-brand-50">
+                <tr key={p.id} className={`tone-row ${stageTone[p.stage]}`}>
                   <td className="px-4 py-3">
                     <Link href={`/patients/${p.id}`} className="inline-flex items-center gap-3 font-semibold hover:text-brand-600 hover:underline"><Avatar name={p.name} seed={p.phone} size="size-9" />{p.name ?? "No name yet"}</Link>
                     {p.needsFollowUp && <span className="ml-2 text-xs font-medium whitespace-nowrap text-brand-600">Waiting for reply</span>}

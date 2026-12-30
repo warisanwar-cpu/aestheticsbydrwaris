@@ -1,6 +1,6 @@
 import { fromAway } from "@/lib/clinic";
 import type { Kind } from "@/lib/queries";
-import type { LucideIcon } from "lucide-react";
+import { Inbox, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Appointment, AppointmentStatus, Patient, Stage } from "@/db/schema";
@@ -48,6 +48,14 @@ export const stageTone: Record<Stage, string> = {
   visited: "tone-green",
   no_show: "tone-gold",
   closed: "tone-grey",
+};
+
+export const statusTone: Record<AppointmentStatus, string> = {
+  scheduled: "tone-blue",
+  arrived: "tone-violet",
+  visited: "tone-green",
+  no_show: "tone-gold",
+  cancelled: "tone-grey",
 };
 
 const Badge = ({ tone, children }: { tone: string; children: ReactNode }) => (
@@ -120,17 +128,9 @@ const toneClass: Record<Tone, string> = {
   violet: "tone-violet",
   grey: "tone-grey",
 };
-const solid: Record<Tone, string> = {
-  orange: "bg-brand-600 text-white",
-  gold: "bg-gold text-ink",
-  blue: "bg-sky text-white",
-  green: "bg-leaf text-white",
-  violet: "bg-plum text-white",
-  grey: "bg-ink text-white",
-};
 
-const IconBox = ({ icon: Icon, tone }: { icon: LucideIcon; tone: Tone }) => (
-  <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-xl ${solid[tone]}`}>
+const IconBox = ({ icon: Icon }: { icon: LucideIcon }) => (
+  <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-xl bg-white/25">
     <Icon size={17} />
   </span>
 );
@@ -163,10 +163,10 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section className={`card min-w-0 animate-reveal ${toneClass[tone]}`}>
-      <div className="tone-head flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-t-[1.45rem] px-4 py-2">
+    <section className={`card tone-card min-w-0 animate-reveal overflow-clip ${toneClass[tone]}`}>
+      <div className="tone-solid flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-t-[1.4rem] px-4 py-2 [&_.text-muted]:text-current! [&_a:not(.btn)]:text-current!">
         <div className="flex min-w-0 items-center gap-2.5">
-          <IconBox icon={icon} tone={tone} />
+          <IconBox icon={icon} />
           <h2 className="min-w-0 font-semibold break-words">{title}</h2>
         </div>
         {aside}
@@ -177,7 +177,10 @@ export function Section({
 }
 
 export const Empty = ({ children }: { children: ReactNode }) => (
-  <p className="px-4 py-8 text-center text-sm text-muted">{children}</p>
+  <div className="flex flex-col items-center gap-3 px-4 py-8 text-center text-sm text-muted">
+    <span aria-hidden className="grid size-11 place-items-center rounded-2xl bg-brand-100 text-brand-700"><Inbox size={20} /></span>
+    <p>{children}</p>
+  </div>
 );
 
 export function Tabs({ items }: { items: { href: string; label: string; active: boolean }[] }) {

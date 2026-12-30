@@ -17,6 +17,7 @@
   --color-leaf: #2f8f4e;
   --color-plum: #7a4fb5;
 
+  @keyframes shimmer { to { background-position: -120% 0; } }
   --animate-reveal: reveal 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards;
   @keyframes reveal {
     from { opacity: 0; transform: translateY(8px); }
@@ -35,10 +36,6 @@
 @utility tone-violet { --tone: var(--color-plum); --tile: #7a4fb5; }
 @utility tone-red { --tone: #c2371a; --tile: #b23217; }
 @utility tone-grey { --tone: var(--color-ink); --tile: #35302d; }
-@utility tone-head {
-  background: linear-gradient(100deg, color-mix(in srgb, var(--tone) 32%, #fff), color-mix(in srgb, var(--tone) 9%, #fff));
-  border-bottom: 1px solid color-mix(in srgb, var(--tone) 24%, transparent);
-}
 @utility tone-tile {
   @apply tone-solid;
   box-shadow: 0 1px 2px rgb(31 27 25 / 0.05), 0 20px 44px -28px rgb(31 27 25 / 0.3);
@@ -46,6 +43,22 @@
 @utility tone-solid {
   background: linear-gradient(140deg, var(--tile), color-mix(in srgb, var(--tile) 84%, #000));
   color: var(--on-tile, #fff);
+}
+@utility tone-card {
+  border-color: color-mix(in srgb, var(--tone) 38%, #fff);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tone) 9%, #fff), color-mix(in srgb, var(--tone) 4%, #fff));
+}
+/* Lists are colour-coded: each row has the colour of its status. */
+@utility tone-row {
+  border-left: 5px solid var(--tone);
+  background: color-mix(in srgb, var(--tone) 7%, #fff);
+  transition: background 0.15s;
+  &:hover { background: color-mix(in srgb, var(--tone) 16%, #fff); }
+}
+@utility tone-thead { background: color-mix(in srgb, var(--tone) 20%, #fff); }
+@utility shimmer {
+  background: linear-gradient(100deg, var(--color-brand-100) 35%, var(--color-brand-50) 50%, var(--color-brand-100) 65%) 100% 0 / 220% 100%;
+  animation: shimmer 1.4s linear infinite;
 }
 @utility tone-soft { background: color-mix(in srgb, var(--tone) 9%, #fff); }
 @utility chat-wallpaper {
@@ -69,7 +82,7 @@
   html { color-scheme: light; }
   body {
     @apply bg-canvas text-ink;
-    background-image: linear-gradient(120deg, #fdfaf7, #fff 48%, #fff1ea);
+    background-image: linear-gradient(120deg, #fff1e8, #fdf6f0 45%, #ffe3d3);
     background-attachment: fixed;
   }
   button:not(:disabled), select, summary { cursor: pointer; }
@@ -122,8 +135,10 @@
   /* Fold-out forms that open with a filled button: the arrow has to show on orange. */
   summary.btn-primary { @apply hover:text-white; &::after { filter: brightness(0) invert(1); } }
   .input {
-    @apply block min-h-10 w-full rounded-2xl border border-ink/20 bg-white px-4 py-2 text-base outline-none transition placeholder:text-muted/80 focus:border-brand-500 focus:shadow-[0_0_0_4px_rgb(239_88_36/0.18)] sm:text-sm;
+    @apply block min-h-10 w-full rounded-2xl border border-ink/20 bg-white px-4 py-2 text-base text-ink outline-none transition placeholder:text-muted/80 focus:border-brand-500 focus:shadow-[0_0_0_4px_rgb(239_88_36/0.18)] sm:text-sm;
   }
+  /* Browsers paint saved logins blue. */
+  .input:autofill { box-shadow: inset 0 0 0 100px var(--color-brand-50); -webkit-text-fill-color: var(--color-ink); }
   /* Drop-downs: our own arrow everywhere, and our own list where the browser allows it. */
   select.input {
     @apply cursor-pointer pr-10 font-medium hover:border-brand-500;

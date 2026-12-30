@@ -1,3 +1,4 @@
+import { QuickForm } from "@/components/quick-form";
 import { and, asc, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import { MessagesSquare } from "lucide-react";
 import Link from "next/link";
@@ -143,10 +144,10 @@ function PatientCard({ step, patient, visit, insight, preview, chats }: Card & {
         {(early || step === "no_show") && (
           <>
             <Link href={`/patients/${patient.id}?tab=book`} className="btn btn-sm">Book</Link>
-            <form action={markArrived}>
+            <QuickForm action={markArrived} done="Marked as at the clinic">
               <input type="hidden" name="id" value={patient.id} />
               <button className="btn btn-sm">Arrived</button>
-            </form>
+            </QuickForm>
           </>
         )}
       </div>

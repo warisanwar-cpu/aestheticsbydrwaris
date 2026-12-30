@@ -1,3 +1,4 @@
+import { QuickForm } from "@/components/quick-form";
 import { Lock } from "lucide-react";
 import Link from "next/link";
 import { answerChatRequest, requestChat } from "@/app/(app)/actions";
@@ -15,11 +16,11 @@ const looks: Record<ChatRequestRow["status"], { label: string; tone: string }> =
 };
 
 const Answer = ({ id, status, label, primary }: { id: number; status: "shared" | "declined" | "ended"; label: string; primary?: boolean }) => (
-  <form action={answerChatRequest}>
+  <QuickForm action={answerChatRequest} done="Saved">
     <input type="hidden" name="id" value={id} />
     <input type="hidden" name="status" value={status} />
     <button className={primary ? "btn-primary" : "btn"}>{label}</button>
-  </form>
+  </QuickForm>
 );
 
 /** Who asked for which chat, and for staff the buttons to answer. */

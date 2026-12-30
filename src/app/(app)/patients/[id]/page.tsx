@@ -1,3 +1,4 @@
+import { QuickForm } from "@/components/quick-form";
 import { ArrowLeft, Banknote, CalendarDays, CalendarPlus, History as HistoryIcon, IdCard, MessagesSquare, NotebookPen, Pill, Printer, Syringe, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -78,19 +79,19 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
           </div>
           <div className="flex flex-wrap gap-2 text-ink">
             {patient.stage !== "arrived" && (
-              <form action={markArrived}>
+              <QuickForm action={markArrived} done="Marked as at the clinic">
                 <input type="hidden" name="id" value={id} />
                 <button className="btn-primary">Client is here</button>
-              </form>
+              </QuickForm>
             )}
             {canPrescribe && <TabLink className="btn-primary" to="new-prescription"><Pill size={16} /> Write prescription</TabLink>}
             <TabLink className="btn" to="book"><CalendarPlus size={16} /> Book appointment</TabLink>
             <Link className="btn" href={`/patients/${id}/print`}><Printer size={16} /> PDF or CSV</Link>
-            <form action={toggleClosed}>
+            <QuickForm action={toggleClosed} done={closed ? "Client reopened" : "Marked as not interested"}>
               <input type="hidden" name="id" value={id} />
               <input type="hidden" name="closed" value={String(!closed)} />
               <button className="btn">{closed ? "Reopen" : "Not interested"}</button>
-            </form>
+            </QuickForm>
           </div>
         </div>
         <dl className="relative mt-5 grid grid-cols-1 gap-3 border-t border-white/15 pt-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
@@ -106,10 +107,10 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
       {chats && patient.needsFollowUp && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-brand-500 bg-brand-50 px-4 py-3 text-sm">
           <p>This client is waiting for a reply from your team on {formatPhone(patient.phone)}.</p>
-          <form action={markFollowedUp}>
+          <QuickForm action={markFollowedUp} done="Marked as done">
             <input type="hidden" name="id" value={id} />
             <button className="btn-primary">Mark as done</button>
-          </form>
+          </QuickForm>
         </div>
       )}
 
@@ -118,6 +119,7 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
         tabs={[
           {
             key: "overview",
+            tone: "tone-gold",
             label: "Overview",
             icon: <IdCard size={16} aria-hidden />,
             content: (
@@ -155,6 +157,7 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
           },
           {
             key: "prescriptions",
+            tone: "tone-orange",
             label: "Prescriptions",
             icon: <Pill size={16} aria-hidden />,
             count: file.prescriptions.length,
@@ -177,6 +180,7 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
           },
           {
             key: "appointments",
+            tone: "tone-blue",
             label: "Appointments",
             icon: <CalendarDays size={16} aria-hidden />,
             count: visits.length,
@@ -219,6 +223,7 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
           },
           {
             key: "treatment",
+            tone: "tone-violet",
             label: "Treatment and payments",
             icon: <Syringe size={16} aria-hidden />,
             count: care.procedures.length,
@@ -231,12 +236,13 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
           },
           {
             key: "chat",
+            tone: "tone-green",
             label: "WhatsApp chat",
             icon: <MessagesSquare size={16} aria-hidden />,
             // Doctors waiting for this chat.
             count: chats ? requests.filter((request) => request.status === "pending").length : 0,
             content: (
-          <Section title="WhatsApp chat" icon={MessagesSquare}>
+          <Section title="WhatsApp chat" icon={MessagesSquare} tone="green">
             {chats && requests.length > 0 && <div className="border-b border-line"><ChatRequestList rows={requests} canAnswer showClient={false} /></div>}
             {canRead ? (
               <>

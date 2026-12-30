@@ -1,3 +1,4 @@
+import { QuickForm } from "@/components/quick-form";
 import { Banknote, Syringe } from "lucide-react";
 import Link from "next/link";
 import { addPayment, addProcedure, deletePayment, saveProcedure } from "@/app/(app)/actions";
@@ -175,10 +176,10 @@ export function PaymentList({ payments, isAdmin }: { payments: Care["payments"];
           {isAdmin && (
             <details className="text-sm">
               <summary className="btn btn-sm">Delete</summary>
-              <form action={deletePayment} className="mt-1">
+              <QuickForm action={deletePayment} done="Payment deleted" className="mt-1">
                 <input type="hidden" name="id" value={payment.id} />
                 <button className="btn btn-sm">Yes, delete</button>
-              </form>
+              </QuickForm>
             </details>
           )}
         </li>

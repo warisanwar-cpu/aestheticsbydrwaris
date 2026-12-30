@@ -1,3 +1,4 @@
+import { QuickForm } from "@/components/quick-form";
 import { and, count, desc, eq, ilike, isNotNull, or, sql } from "drizzle-orm";
 import { ArrowDownUp, Clock, MessagesSquare, Zap } from "lucide-react";
 import type { Metadata } from "next";
@@ -177,10 +178,10 @@ export default async function InboxPage({ searchParams }: PageProps<"/inbox">) {
                 </div>
                 <StageBadge stage={active.stage} />
                 {active.needsFollowUp && (
-                  <form action={markFollowedUp}>
+                  <QuickForm action={markFollowedUp} done="Marked as replied">
                     <input type="hidden" name="id" value={active.id} />
                     <button className="btn">Mark as replied</button>
-                  </form>
+                  </QuickForm>
                 )}
                 <Link href={`/patients/${active.id}`} className="btn">Client page</Link>
               </div>
