@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { db } from "@/db";
 import { sessions, users } from "@/db/schema";
-import { seesReports } from "./roles";
+import { prescribes, seesReports } from "./roles";
 
 const COOKIE = "crm_session";
 const SESSION_DAYS = 7;
@@ -65,6 +65,12 @@ export async function requireUser() {
 export async function requireReports() {
   const user = await requireUser();
   if (!seesReports(user.role)) redirect("/");
+  return user;
+}
+
+export async function requirePrescriber() {
+  const user = await requireUser();
+  if (!prescribes(user.role)) redirect("/");
   return user;
 }
 

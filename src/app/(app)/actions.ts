@@ -5,15 +5,15 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/components/action-form";
 import { db } from "@/db";
-import { appointments, notes, patients, payments, procedures, sessions, settings, users } from "@/db/schema";
-import { destroySession, requireAdmin, requireUser, signOutOthers } from "@/lib/auth";
+import { appointments, notes, patients, payments, prescriptions, procedures, sessions, settings, users } from "@/db/schema";
+import { destroySession, requireAdmin, requirePrescriber, requireUser, signOutOthers } from "@/lib/auth";
 import { reanalyse } from "@/lib/insights";
 import { closedReason, nextOpenDay, type Clinic } from "@/lib/clinic";
 import { hashPassword, verifyPassword } from "@/lib/password.mjs";
 import { getClinic } from "@/lib/settings";
 import { normalizePhone } from "@/lib/phone";
 import { refreshStage } from "@/lib/stage";
-import { clinicDay, dayRange, parseClinicDateTime, REPEATS, sessionDates, type Repeat } from "@/lib/time";
+import { clinicDay, dayRange, parseClinicDateTime, isDay, REPEATS, sessionDates, type Repeat } from "@/lib/time";
 
 const text = (data: FormData, key: string) => String(data.get(key) ?? "").trim().slice(0, 5000);
 const id = (data: FormData, key = "id") => {
@@ -391,6 +391,53 @@ export async function addPayment(patientId: number, appointmentId: number | null
 export async function deletePayment(data: FormData) {
   await requireAdmin();
   await db().delete(payments).where(eq(payments.id, id(data)));
+  refresh();
+}
+
+function prescriptionFields(data: FormData) {
+  const column = (key: string) => data.getAll(`medicine-${key}`).slice(0, 40).map((value) => String(value).trim().slice(0, 300));
+  const [names, doses, frequencies, durations, instructions] = ["name", "dose", "frequency", "duration", "instructions"].map(column);
+  const rows = names.map((name, i) => ({ name, dose: doses[i] ?? "", frequency: frequencies[i] ?? "", duration: durations[i] ?? "", instructions: instructions[i] ?? "" }));
+  const medicines = rows.filter((row) => Object.values(row).some(Boolean));
+  const unnamed = medicines.findIndex((row) => !row.name);
+  if (unnamed >= 0) return { error: "Enter the name of every medicine" };
+  const doctor = text(data, "doctor").slice(0, 100);
+  if (!doctor) return { error: "Enter the doctor" };
+  const advice = text(data, "advice") || null;
+  if (!medicines.length && !advice) return { error: "Add a medicine or some advice" };
+  const nextVisit = text(data, "nextVisit") || null;
+  if (nextVisit && !isDay(nextVisit)) return { error: "Choose a valid date" };
+  return { values: { doctor, medicines, advice, nextVisit, diagnosis: text(data, "diagnosis") || null } };
+}
+
+export async function addPrescription(patientId: number, _: FormState, data: FormData): Promise<FormState> {
+  const user = await requirePrescriber();
+  const { values, error } = prescriptionFields(data);
+  if (!values) return { error };
+  const [booked] = await db()
+    .select({ id: appointments.id })
+    .from(appointments)
+    .where(and(eq(appointments.patientId, patientId), inArray(appointments.status, ["scheduled", "arrived", "visited"])))
+    .limit(1);
+  if (!booked) return { error: "Prescriptions can be added once an appointment is booked" };
+  await db().insert(prescriptions).values({ ...values, patientId, createdBy: user.id });
+  refresh();
+  return { success: "Prescription added" };
+}
+
+export async function savePrescription(prescriptionId: number, _: FormState, data: FormData): Promise<FormState> {
+  await requirePrescriber();
+  const { values, error } = prescriptionFields(data);
+  if (!values) return { error };
+  const [saved] = await db().update(prescriptions).set(values).where(eq(prescriptions.id, prescriptionId)).returning({ id: prescriptions.id });
+  if (!saved) return { error: "This prescription no longer exists" };
+  refresh();
+  return { success: "Prescription saved" };
+}
+
+export async function deletePrescription(data: FormData) {
+  await requireAdmin();
+  await db().delete(prescriptions).where(eq(prescriptions.id, id(data)));
   refresh();
 }
 

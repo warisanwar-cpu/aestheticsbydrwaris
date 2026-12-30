@@ -88,6 +88,14 @@ export const kind = sql<Kind>`case
 /** Lives outside Lahore; the same check as `fromAway`. */
 export const isFromAway = sql`(trim(${patients.city}) <> '' and ${patients.city} !~* 'lahore|\\ylhr\\y|لاہور')`;
 
+/** Medicines written before, most used first, to suggest while typing. */
+export async function listMedicines() {
+  const { rows } = await db().execute<{ name: string }>(sql`
+    select m ->> 'name' as name from prescriptions, jsonb_array_elements(medicines) m
+    group by 1 order by count(*) desc, 1 limit 300`);
+  return rows.map((row) => row.name);
+}
+
 /** Newest first. */
 export function listMessages(patientId: number, limit = 200) {
   return db()

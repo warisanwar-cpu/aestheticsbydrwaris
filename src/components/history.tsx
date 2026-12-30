@@ -1,4 +1,4 @@
-import { Banknote, CalendarCheck, MessageCircle, NotebookPen, Phone, Syringe, type LucideIcon } from "lucide-react";
+import { Banknote, CalendarCheck, MessageCircle, NotebookPen, Phone, Pill, Syringe, type LucideIcon } from "lucide-react";
 import { pkr } from "@/lib/money";
 import type { HistoryEvent } from "@/lib/patient-file";
 import { formatDateTime } from "@/lib/time";
@@ -8,6 +8,7 @@ const looks: Record<HistoryEvent["type"], { icon: LucideIcon; tone: string }> = 
   Call: { icon: Phone, tone: "tone-blue" },
   Visit: { icon: CalendarCheck, tone: "tone-green" },
   Procedure: { icon: Syringe, tone: "tone-violet" },
+  Prescription: { icon: Pill, tone: "tone-green" },
   Payment: { icon: Banknote, tone: "tone-gold" },
   Note: { icon: NotebookPen, tone: "tone-grey" },
 };

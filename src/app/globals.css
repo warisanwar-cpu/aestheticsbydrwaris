@@ -91,6 +91,7 @@
     &:checked { background-image: var(--tick); background-position: center; background-repeat: no-repeat; background-size: 85%; }
   }
   input::-webkit-calendar-picker-indicator { @apply cursor-pointer rounded-md p-1 opacity-60 transition hover:bg-brand-100 hover:opacity-100; }
+  input[list]::-webkit-calendar-picker-indicator { @apply size-[1.1rem] p-0 text-transparent opacity-100; background: var(--chevron) center / contain no-repeat !important; }
   input::file-selector-button { @apply mr-3 cursor-pointer rounded-full bg-brand-100 px-3 py-1 font-semibold text-brand-700; }
   * { scrollbar-width: thin; scrollbar-color: rgb(31 27 25 / 0.25) transparent; }
   @media (prefers-reduced-motion: reduce) {

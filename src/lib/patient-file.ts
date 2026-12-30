@@ -2,14 +2,14 @@ import "server-only";
 import { asc, eq } from "drizzle-orm";
 import { statusLabels, sourceLabels } from "@/components/ui";
 import { db } from "@/db";
-import { appointments, insights, notes, patients, users } from "@/db/schema";
+import { appointments, insights, notes, patients, prescriptions, users } from "@/db/schema";
 import { METHODS, pkr } from "./money";
 import { chatTimes, kind, listAppointments, loadCare } from "./queries";
 
 export type HistoryEvent = {
   key: string;
   at: Date;
-  type: "Inquiry" | "Call" | "Visit" | "Procedure" | "Payment" | "Note";
+  type: "Inquiry" | "Call" | "Visit" | "Procedure" | "Prescription" | "Payment" | "Note";
   title: string;
   detail?: string | null;
   status?: string;
@@ -21,7 +21,7 @@ const join = (...parts: (string | null | undefined | false)[]) => parts.filter(B
 
 /** One patient from the first message to the last payment. Lists run from old to new. */
 export async function loadPatientFile(id: number) {
-  const [[found], visits, care, noteRows, [insight], chatted] = await Promise.all([
+  const [[found], visits, care, noteRows, [insight], chatted, rx] = await Promise.all([
     db().select({ patient: patients, kind }).from(patients).leftJoin(insights, eq(insights.patientId, patients.id)).where(eq(patients.id, id)),
     listAppointments(eq(appointments.patientId, id), "asc", 1000),
     loadCare(id),
@@ -33,6 +33,7 @@ export async function loadPatientFile(id: number) {
       .orderBy(asc(notes.createdAt)),
     db().select().from(insights).where(eq(insights.patientId, id)),
     chatTimes(id),
+    db().select().from(prescriptions).where(eq(prescriptions.patientId, id)).orderBy(asc(prescriptions.createdAt), asc(prescriptions.id)),
   ]);
   if (!found) return null;
   const { patient } = found;
@@ -66,6 +67,14 @@ export async function loadPatientFile(id: number) {
       detail: join(plan.price !== null && `Agreed price ${pkr(plan.price)}`, plan.notes),
       person: plan.doctor,
     })),
+    ...rx.map((item): HistoryEvent => ({
+      key: `prescription-${item.id}`,
+      at: item.createdAt,
+      type: "Prescription",
+      title: item.medicines.map((medicine) => medicine.name).join(", ") || "Advice only",
+      detail: item.diagnosis,
+      person: item.doctor,
+    })),
     ...care.payments.map((payment): HistoryEvent => ({
       key: `payment-${payment.id}`,
       at: payment.paidAt,
@@ -80,6 +89,6 @@ export async function loadPatientFile(id: number) {
   history.sort((a, b) => a.at.getTime() - b.at.getTime());
 
   const came = visits.filter((visit) => visit.status === "visited" || visit.status === "arrived");
-  return { patient, kind: found.kind, chatted, visits, upcoming, past, came, care, notes: noteRows, insight, history };
+  return { patient, kind: found.kind, chatted, visits, upcoming, past, came, care, prescriptions: rx, notes: noteRows, insight, history };
 }
 export type PatientFile = NonNullable<Awaited<ReturnType<typeof loadPatientFile>>>;

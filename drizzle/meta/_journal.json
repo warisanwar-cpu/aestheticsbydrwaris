@@ -57,6 +57,13 @@
       "when": 1798550518604,
       "tag": "0007_unread",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798609975950,
+      "tag": "0008_prescriptions",
+      "breakpoints": true
     }
   ]
 }

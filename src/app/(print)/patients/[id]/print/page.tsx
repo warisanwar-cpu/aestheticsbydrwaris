@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { howToTake } from "@/components/prescriptions";
 import { PrintButton } from "@/components/print-button";
 import { kinds, sourceLabels, statusLabels } from "@/components/ui";
 import { getClinic } from "@/lib/settings";
@@ -98,6 +99,11 @@ export default async function PrintPage({ params, searchParams }: PageProps<"/pa
           title="Visits"
           head={["Date", "Treatment", "Doctor", "Status", "Doctor's notes"]}
           rows={file.past.map((visit) => [formatDateTime(visit.startsAt), title(visit), visit.doctor, statusLabels[visit.status], visit.visitNotes])}
+        />
+        <Table
+          title="Prescriptions"
+          head={["Date", "Diagnosis", "Medicines", "Doctor"]}
+          rows={file.prescriptions.map((item) => [formatDateTime(item.createdAt), item.diagnosis, item.medicines.map((medicine) => [medicine.name, howToTake(medicine)].filter(Boolean).join(": ")).join("\n"), item.doctor])}
         />
         <Table title="Coming appointments" head={["Date", "Treatment", "Doctor"]} rows={file.upcoming.map((visit) => [formatDateTime(visit.startsAt), title(visit), visit.doctor])} />
         <Table

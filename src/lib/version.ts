@@ -10,6 +10,6 @@ export async function dataVersion() {
     select concat_ws('-',
       (select max(id) from messages), (select max(id) from appointments), (select max(id) from patients),
       (select sum(n_tup_ins + n_tup_upd + n_tup_del) from pg_stat_user_tables
-        where relname in ('patients', 'messages', 'appointments', 'insights', 'notes', 'procedures', 'payments', 'settings'))) as version`);
+        where relname in ('patients', 'messages', 'appointments', 'insights', 'notes', 'procedures', 'payments', 'prescriptions', 'settings'))) as version`);
   return rows[0].version;
 }

@@ -1,5 +1,6 @@
 import {
   boolean,
+  date,
   index,
   integer,
   jsonb,
@@ -150,6 +151,27 @@ export const payments = pgTable(
   (t) => [index("payments_patient_idx").on(t.patientId), index("payments_paid_idx").on(t.paidAt)],
 );
 
+export type Medicine = { name: string; dose: string; frequency: string; duration: string; instructions: string };
+
+export const prescriptions = pgTable(
+  "prescriptions",
+  {
+    id: serial("id").primaryKey(),
+    patientId: integer("patient_id")
+      .notNull()
+      .references(() => patients.id, { onDelete: "cascade" }),
+    doctor: text("doctor").notNull(),
+    diagnosis: text("diagnosis"),
+    medicines: jsonb("medicines").$type<Medicine[]>().notNull(),
+    advice: text("advice"),
+    // Printed on the prescription; not an appointment.
+    nextVisit: date("next_visit"),
+    createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: time("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("prescriptions_patient_idx").on(t.patientId)],
+);
+
 export const messages = pgTable(
   "messages",
   {
@@ -244,6 +266,7 @@ export const settings = pgTable("settings", {
 export type Patient = typeof patients.$inferSelect;
 export type Appointment = typeof appointments.$inferSelect;
 export type Procedure = typeof procedures.$inferSelect;
+export type Prescription = typeof prescriptions.$inferSelect;
 export type Payment = typeof payments.$inferSelect;
 export type Stage = Patient["stage"];
 export type AppointmentStatus = Appointment["status"];

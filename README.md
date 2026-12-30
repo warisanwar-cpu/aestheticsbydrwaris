@@ -81,6 +81,7 @@ While the app runs, it sends chats that have been quiet for 2 minutes, bookings,
 
 - A WhatsApp message makes someone an **inquiry**. Real interest, judged by Gemini, or being added by staff makes them a **client**. A booked appointment that was not cancelled or missed makes them a **patient**. This changes by itself. Who actually came is on the Visits page.
 - After the first visit, staff can add procedures with weekly or monthly sessions. Payments can be added at any time. New sessions must also be added to Google Calendar, because the WhatsApp assistant only sees the calendar.
+- Admins and doctors write prescriptions on the client page, and everyone can print them with the clinic's branding. Prescriptions are not sent to Gemini.
 - **PDF or CSV** on a client page opens a branded page to print or save as PDF, or to download as CSV. Staff notes are left out unless chosen.
 
 ## Roles

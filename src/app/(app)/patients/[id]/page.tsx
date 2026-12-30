@@ -8,6 +8,7 @@ import { AppointmentList } from "@/components/appointment-list";
 import { PaymentsSection, ProceduresSection } from "@/components/care";
 import { ChatThread } from "@/components/chat-thread";
 import { History } from "@/components/history";
+import { PrescriptionsSection } from "@/components/prescriptions";
 import { InquiryBadge } from "@/components/inquiry";
 import { InsightCard } from "@/components/insight-card";
 import { PatientFields } from "@/components/patient-fields";
@@ -18,7 +19,8 @@ import { loadPatientFile } from "@/lib/patient-file";
 import { formatPhone } from "@/lib/phone";
 import { formatDateTime } from "@/lib/time";
 import { getClinic } from "@/lib/settings";
-import { listMessages } from "@/lib/queries";
+import { prescribes } from "@/lib/roles";
+import { listMedicines, listMessages } from "@/lib/queries";
 import { addAppointment, addNote, markArrived, markFollowedUp, toggleClosed, updatePatient } from "../../actions";
 
 export const metadata: Metadata = { title: "Client" };
@@ -27,7 +29,7 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
   const user = await requireUser();
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id < 1 || id > 2_147_483_647) notFound();
-  const [file, chat, clinic] = await Promise.all([loadPatientFile(id), listMessages(id), getClinic()]);
+  const [file, chat, clinic, medicineNames] = await Promise.all([loadPatientFile(id), listMessages(id), getClinic(), listMedicines()]);
   if (!file) notFound();
   const { patient, visits, care, came } = file;
   const plans = care.procedures.filter((plan) => plan.status === "active");
@@ -150,6 +152,16 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
         </div>
 
         <div className="min-w-0 space-y-6">
+          <PrescriptionsSection
+            patientId={id}
+            prescriptions={file.prescriptions}
+            medicineNames={medicineNames}
+            medicalHistory={patient.medicalHistory}
+            doctor={user.role === "doctor" ? user.name : (clinic.doctors[0] ?? "")}
+            isPatient={file.kind === "patient"}
+            canWrite={prescribes(user.role)}
+            isAdmin={user.role === "admin"}
+          />
           <Section title="Full history" icon={HistoryIcon} tone="green">
             <History events={file.history} />
           </Section>
