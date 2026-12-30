@@ -119,6 +119,8 @@
     @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-brand-600 px-5 text-sm font-semibold whitespace-nowrap text-white transition hover:bg-brand-700 disabled:opacity-60;
     box-shadow: 0 8px 22px -10px rgb(207 68 18 / 0.8);
   }
+  /* Fold-out forms that open with a filled button: the arrow has to show on orange. */
+  summary.btn-primary { @apply hover:text-white; &::after { filter: brightness(0) invert(1); } }
   .input {
     @apply block min-h-10 w-full rounded-2xl border border-ink/20 bg-white px-4 py-2 text-base outline-none transition placeholder:text-muted/80 focus:border-brand-500 focus:shadow-[0_0_0_4px_rgb(239_88_36/0.18)] sm:text-sm;
   }

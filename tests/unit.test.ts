@@ -100,9 +100,21 @@ test("chat history sheet", () => {
 test("a new prescription starts with the appointment's procedure and the next visit", () => {
   const now = new Date("2026-12-30T10:00:00+05:00");
   const visit = (day: string, status: "scheduled" | "arrived" | "visited" | "cancelled", treatment: string | null, treatmentDone: string | null = null) => ({ startsAt: new Date(`${day}T15:00:00+05:00`), status, treatment, treatmentDone });
-  assert.deepEqual(prescriptionDefaults([], now), { procedure: "", nextVisit: "" });
-  assert.deepEqual(prescriptionDefaults([visit("2026-12-01", "visited", "Botox"), visit("2026-12-30", "arrived", "Hair PRP"), visit("2027-01-30", "scheduled", "Hair PRP")], now), { procedure: "Hair PRP", nextVisit: "2027-01-30" });
-  assert.deepEqual(prescriptionDefaults([visit("2026-12-20", "visited", "Botox", "Botox forehead"), visit("2027-01-02", "cancelled", "HIFU")], now), { procedure: "Botox forehead", nextVisit: "" });
-  // Only a coming booking: it gives the procedure, and is not also the visit after it.
-  assert.deepEqual(prescriptionDefaults([visit("2027-01-05", "scheduled", "HIFU")], now), { procedure: "HIFU", nextVisit: "" });
+  const prescriptionStart = (...args: Parameters<typeof prescriptionDefaults>) => {
+    const { procedure, nextVisit } = prescriptionDefaults(...args);
+    return { procedure, nextVisit };
+  };
+  assert.deepEqual(prescriptionStart([], null, now), { procedure: "", nextVisit: "" });
+  assert.deepEqual(prescriptionStart([visit("2026-12-01", "visited", "Botox"), visit("2026-12-30", "arrived", "Hair PRP"), visit("2027-01-30", "scheduled", "Hair PRP")], null, now), { procedure: "Hair PRP", nextVisit: "2027-01-30" });
+  assert.deepEqual(prescriptionStart([visit("2026-12-20", "visited", "Botox", "Botox forehead"), visit("2027-01-02", "cancelled", "HIFU")], null, now), { procedure: "Botox forehead", nextVisit: "" });
+  // A past booking that nobody marked, as most old ones are.
+  assert.deepEqual(prescriptionStart([visit("2026-12-10", "scheduled", "Botox")], null, now), { procedure: "Botox", nextVisit: "" });
+  assert.deepEqual(prescriptionStart([visit("2026-12-10", "scheduled", null)], "HIFU", now), { procedure: "HIFU", nextVisit: "" });
+  // Only a coming booking: it gives the procedure, and is the first visit, not the next one.
+  assert.deepEqual(prescriptionStart([visit("2027-01-05", "scheduled", "HIFU")], null, now), { procedure: "HIFU", nextVisit: "" });
+  assert.equal(prescriptionDefaults([visit("2027-01-05", "scheduled", "HIFU")], null, now).firstVisit, "2027-01-05");
+  assert.equal(prescriptionDefaults([visit("2026-11-01", "cancelled", null), visit("2026-12-20", "visited", null), visit("2027-01-05", "scheduled", null)], null, now).firstVisit, "2026-12-20");
+  assert.deepEqual(prescriptionDefaults([visit("2027-02-05", "scheduled", "HIFU"), visit("2027-01-05", "scheduled", null)], null, now).comingVisits, [
+    { at: "2027-02-05T10:00:00.000Z", treatment: "HIFU" },
+  ]);
 });

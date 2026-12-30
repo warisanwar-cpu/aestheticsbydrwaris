@@ -12,7 +12,7 @@ import { requireUser } from "@/lib/auth";
 import { METHODS, pkr } from "@/lib/money";
 import { loadPatientFile } from "@/lib/patient-file";
 import { formatPhone } from "@/lib/phone";
-import { formatDate, formatDateTime } from "@/lib/time";
+import { dayText, formatDate, formatDateTime } from "@/lib/time";
 
 // The browser suggests this as the PDF's file name.
 export const metadata: Metadata = { title: { absolute: "Client record - Dr. Waris Anwar Aesthetics" } };
@@ -103,7 +103,7 @@ export default async function PrintPage({ params, searchParams }: PageProps<"/pa
         <Table
           title="Prescriptions"
           head={["Date", "Procedure", "Diagnosis", "Medicines", "Next visit", "Doctor"]}
-          rows={file.prescriptions.map((item) => [formatDateTime(item.createdAt), item.procedure, item.diagnosis, item.medicines.map((medicine) => [medicine.name, howToTake(medicine)].filter(Boolean).join(": ")).join("\n"), item.nextVisit && formatDate(new Date(`${item.nextVisit}T12:00:00+05:00`)), item.doctor])}
+          rows={file.prescriptions.map((item) => [formatDateTime(item.createdAt), item.procedure, item.diagnosis, item.medicines.map((medicine) => [medicine.name, howToTake(medicine)].filter(Boolean).join(": ")).join("\n"), item.nextVisit && dayText(item.nextVisit), item.doctor])}
         />
         <Table title="Coming appointments" head={["Date", "Treatment", "Doctor"]} rows={file.upcoming.map((visit) => [formatDateTime(visit.startsAt), title(visit), visit.doctor])} />
         <Table

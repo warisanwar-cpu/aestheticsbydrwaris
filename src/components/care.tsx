@@ -100,7 +100,7 @@ export function ProceduresSection({ patientId, care, visits, hasVisited }: { pat
                 ))}
               </ul>
               <details className="mt-3 text-sm">
-                <summary className="text-muted">Edit procedure</summary>
+                <summary className="btn btn-sm">Edit procedure</summary>
                 <ActionForm action={saveProcedure.bind(null, plan.id)} submit="Save procedure" className="mt-3 space-y-4" keep>
                   <PlanFields plan={plan} />
                   <p className="text-muted">Choosing &quot;Stopped&quot; also cancels the sessions that are still to come.</p>
@@ -112,7 +112,7 @@ export function ProceduresSection({ patientId, care, visits, hasVisited }: { pat
       </ul>
       {hasVisited && (
         <details className="border-t border-line p-4" open={!care.procedures.length}>
-          <summary className="font-semibold">Add a procedure</summary>
+          <summary className="btn-primary">Add a procedure</summary>
           <ActionForm action={addProcedure.bind(null, patientId)} submit="Add procedure" className="mt-4 space-y-4">
             <PlanFields />
             <p className="text-sm text-muted">
@@ -174,7 +174,7 @@ export function PaymentList({ payments, isAdmin }: { payments: Care["payments"];
           <strong className="text-leaf tabular-nums">{pkr(payment.amount)}</strong>
           {isAdmin && (
             <details className="text-sm">
-              <summary className="text-muted">Delete</summary>
+              <summary className="btn btn-sm">Delete</summary>
               <form action={deletePayment} className="mt-1">
                 <input type="hidden" name="id" value={payment.id} />
                 <button className="btn btn-sm">Yes, delete</button>
@@ -192,7 +192,7 @@ export function PaymentsSection({ patientId, care, isAdmin }: { patientId: numbe
     <Section title="Payments" icon={Banknote} tone="gold" aside={care.payments.length > 0 && <strong className="tabular-nums">{pkr(care.received)}</strong>}>
       <PaymentList payments={care.payments} isAdmin={isAdmin} />
       <details className="border-t border-line p-4" open={!care.payments.length}>
-        <summary className="mb-4 font-semibold">Add a payment</summary>
+        <summary className="btn-primary mb-4">Add a payment</summary>
         <PaymentForm patientId={patientId} plans={care.procedures} />
       </details>
     </Section>

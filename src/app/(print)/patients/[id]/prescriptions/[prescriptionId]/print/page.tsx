@@ -10,7 +10,7 @@ import { patients, prescriptions } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { formatPhone } from "@/lib/phone";
 import { getClinic } from "@/lib/settings";
-import { formatDate } from "@/lib/time";
+import { dayText, formatDate, formatDateTime } from "@/lib/time";
 
 type Props = PageProps<"/patients/[id]/prescriptions/[prescriptionId]/print">;
 
@@ -50,52 +50,68 @@ export default async function PrescriptionPrintPage({ params, searchParams }: Pr
         <Link href={`/patients/${id}?tab=prescriptions`} className="btn">Back</Link>
         <PrintButton now={(await searchParams).save === "1"} />
       </div>
-      <main className="flex min-h-[60rem] flex-col rounded-3xl bg-white p-4 shadow-lg sm:p-8 print:min-h-[260mm] print:rounded-none print:p-0 print:shadow-none">
-        <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b-4 border-brand-500 pb-4">
-          <Image src="/logo.webp" alt={clinic.name} width={350} height={86} priority unoptimized className="h-auto w-60" />
+      <main className="relative flex min-h-[60rem] flex-col overflow-hidden rounded-3xl bg-white shadow-lg print:min-h-[270mm] print:rounded-none print:shadow-none">
+        <header className="tone-solid tone-orange flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-4 sm:px-8 sm:py-5 print:px-8 print:py-5">
+          <span className="rounded-2xl bg-white px-4 py-3"><Image src="/logo.webp" alt={clinic.name} width={350} height={86} priority unoptimized className="h-auto w-52" /></span>
           <div className="text-right text-sm">
-            <p className="text-lg font-bold">{rx.doctor}</p>
-            <p className="text-muted">Prescription No. {rx.id}</p>
+            <p className="text-xl font-bold">{rx.doctor}</p>
+            <p>Prescription No. {rx.id}</p>
           </div>
         </header>
-        <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-2 rounded-2xl bg-brand-50 p-4 text-sm sm:grid-cols-4 print:grid-cols-4">
-          {facts.map(([label, value]) => (
-            <div key={label}>
-              <dt className="text-xs text-muted">{label}</dt>
-              <dd className="font-semibold break-words">{value}</dd>
-            </div>
-          ))}
-        </dl>
-        {rx.procedure && <p className="mt-5 text-sm" dir="auto"><span className="text-muted">Procedure:</span> <strong>{rx.procedure}</strong></p>}
-        {rx.diagnosis && <p className="mt-2 text-sm" dir="auto"><span className="text-muted">Diagnosis:</span> <strong>{rx.diagnosis}</strong></p>}
-        {rx.medicines.length > 0 && (
-          <>
-            <p aria-hidden className="mt-5 text-4xl font-bold text-brand-600">℞</p>
-            <ol className="mt-2 divide-y divide-line border-y border-line">
-              {rx.medicines.map((medicine, i) => (
-                <li key={i} className="flex break-inside-avoid gap-4 py-3">
-                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-600 text-sm font-bold text-white">{i + 1}</span>
-                  <div className="min-w-0">
-                    <p className="font-bold break-words" dir="auto">{medicine.name}</p>
-                    <p className="text-sm break-words">{[medicine.dose, medicine.frequency, medicine.duration].filter(Boolean).join(" · ")}</p>
-                    {medicine.instructions && <p className="text-sm break-words text-muted" dir="auto">{medicine.instructions}</p>}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </>
-        )}
-        {rx.advice && (
-          <section className="mt-6 break-inside-avoid">
-            <h2 className="mb-1.5 border-l-4 border-brand-500 pl-2 font-bold">Advice</h2>
-            <p className="text-sm break-words whitespace-pre-wrap" dir="auto">{rx.advice}</p>
-          </section>
-        )}
-        {rx.nextVisit && <p className="mt-6 break-inside-avoid self-start rounded-2xl border border-brand-500 bg-brand-50 px-4 py-2.5 text-sm">Next visit: <strong>{formatDate(new Date(`${rx.nextVisit}T12:00:00+05:00`))}</strong></p>}
-        <div className="mt-auto break-inside-avoid pt-16">
-          <p className="ml-auto w-60 border-t border-ink pt-1.5 text-center text-sm">{rx.doctor}<span className="block text-xs text-muted">Signature and stamp</span></p>
-          <footer className="mt-8 border-t border-line pt-3 text-center text-xs text-muted">{[clinic.name, clinic.address, clinic.phone].filter(Boolean).join(" · ")}</footer>
+        <div aria-hidden className="h-1.5 bg-gold" />
+        <Image src="/logo.webp" alt="" aria-hidden width={350} height={86} unoptimized className="pointer-events-none absolute top-1/2 left-1/2 h-auto w-3/4 -translate-x-1/2 opacity-[0.06]" />
+        <div className="relative flex flex-1 flex-col p-4 sm:p-8 print:p-8">
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-2xl border border-brand-500/30 bg-brand-50 p-4 text-sm sm:grid-cols-4 print:grid-cols-4">
+            {facts.map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-xs font-medium text-brand-700">{label}</dt>
+                <dd className="font-semibold break-words">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {rx.procedure && <p className="mt-5 text-sm" dir="auto"><span className="font-semibold text-brand-700">Procedure:</span> <strong>{rx.procedure}</strong></p>}
+          {rx.diagnosis && <p className="mt-2 text-sm" dir="auto"><span className="font-semibold text-brand-700">Diagnosis:</span> <strong>{rx.diagnosis}</strong></p>}
+          {rx.medicines.length > 0 && (
+            <>
+              <p aria-hidden className="mt-5 text-4xl font-bold text-brand-600">℞</p>
+              <ol className="mt-2 space-y-2">
+                {rx.medicines.map((medicine, i) => (
+                  <li key={i} className="flex break-inside-avoid gap-4 rounded-xl border-l-4 border-brand-500 bg-brand-50/70 px-4 py-3">
+                    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-600 text-sm font-bold text-white">{i + 1}</span>
+                    <div className="min-w-0">
+                      <p className="font-bold break-words" dir="auto">{medicine.name}</p>
+                      <p className="text-sm break-words">{[medicine.dose, medicine.frequency, medicine.duration].filter(Boolean).join(" · ")}</p>
+                      {medicine.start && <p className="text-sm">Start from <strong>{dayText(medicine.start)}</strong></p>}
+                      {medicine.instructions && <p className="text-sm break-words text-muted" dir="auto">{medicine.instructions}</p>}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
+          {rx.advice && (
+            <section className="mt-6 break-inside-avoid">
+              <h2 className="mb-1.5 border-l-4 border-brand-500 pl-2 font-bold text-brand-700">Advice</h2>
+              <p className="text-sm break-words whitespace-pre-wrap" dir="auto">{rx.advice}</p>
+            </section>
+          )}
+          {(rx.firstVisit || rx.nextVisit || rx.comingVisits.length > 0) && (
+            <section className="mt-6 break-inside-avoid rounded-2xl border border-brand-500 bg-brand-50 p-4 text-sm">
+              {rx.firstVisit && <p>First visit: <strong>{dayText(rx.firstVisit)}</strong></p>}
+              {rx.nextVisit && <p className="text-base">Next visit: <strong className="text-brand-700">{dayText(rx.nextVisit)}</strong></p>}
+              {rx.comingVisits.length > 0 && (
+                <>
+                  <p className="mt-1 text-xs font-semibold text-brand-700">Booked visits</p>
+                  <ul className="mt-1 grid gap-x-6 gap-y-0.5 sm:grid-cols-2 print:grid-cols-2">
+                    {rx.comingVisits.map((visit) => <li key={visit.at}>{formatDateTime(new Date(visit.at))}{visit.treatment && `, ${visit.treatment}`}</li>)}
+                  </ul>
+                </>
+              )}
+            </section>
+          )}
+          <p className="mt-auto ml-auto w-60 break-inside-avoid pt-16 text-center text-sm"><span className="block border-t border-ink pt-1.5">{rx.doctor}</span><span className="block text-xs text-muted">Signature and stamp</span></p>
         </div>
+        <footer className="tone-solid tone-orange relative px-4 py-3 text-center text-xs font-medium">{[clinic.name, clinic.address, clinic.phone].filter(Boolean).join(" · ")}</footer>
       </main>
     </div>
   );

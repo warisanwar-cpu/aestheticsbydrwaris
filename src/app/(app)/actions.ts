@@ -10,6 +10,7 @@ import { destroySession, requireAdmin, requireChats, requirePrescriber, requireU
 import { reanalyse } from "@/lib/insights";
 import { closedReason, nextOpenDay, type Clinic } from "@/lib/clinic";
 import { hashPassword, verifyPassword } from "@/lib/password.mjs";
+import { prescriptionDefaults } from "@/lib/prescription";
 import { getClinic } from "@/lib/settings";
 import { normalizePhone } from "@/lib/phone";
 import { refreshStage } from "@/lib/stage";
@@ -397,30 +398,33 @@ export async function deletePayment(data: FormData) {
 function prescriptionFields(data: FormData) {
   const column = (key: string) => data.getAll(`medicine-${key}`).slice(0, 40).map((value) => String(value).trim().slice(0, 300));
   const [names, doses, frequencies, durations, instructions] = ["name", "dose", "frequency", "duration", "instructions"].map(column);
-  const rows = names.map((name, i) => ({ name, dose: doses[i] ?? "", frequency: frequencies[i] ?? "", duration: durations[i] ?? "", instructions: instructions[i] ?? "" }));
-  const medicines = rows.filter((row) => Object.values(row).some(Boolean));
+  const starts = column("start");
+  const rows = names.map((name, i) => ({ name, dose: doses[i] ?? "", frequency: frequencies[i] ?? "", start: isDay(starts[i]) ? starts[i] : "", duration: durations[i] ?? "", instructions: instructions[i] ?? "" }));
+  const medicines = // The start date is filled in by itself, so it does not count.
+    rows.filter((row) => Object.entries(row).some(([key, value]) => key !== "start" && value));
   const unnamed = medicines.findIndex((row) => !row.name);
   if (unnamed >= 0) return { error: "Enter the name of every medicine" };
   const doctor = text(data, "doctor").slice(0, 100);
   if (!doctor) return { error: "Enter the doctor" };
   const advice = text(data, "advice") || null;
-  if (!medicines.length && !advice) return { error: "Add a medicine or some advice" };
   const nextVisit = text(data, "nextVisit") || null;
-  if (nextVisit && !isDay(nextVisit)) return { error: "Choose a valid date" };
-  return { values: { doctor, medicines, advice, nextVisit, procedure: text(data, "procedure").slice(0, 200) || null, diagnosis: text(data, "diagnosis") || null } };
+  const firstVisit = text(data, "firstVisit") || null;
+  if ([firstVisit, nextVisit].some((day) => day && !isDay(day))) return { error: "Choose a valid date" };
+  const diagnosis = text(data, "diagnosis") || null;
+  if (!medicines.length && !advice && !diagnosis && !nextVisit) return { error: "Add a medicine, some advice or a next visit" };
+  return { values: { doctor, medicines, advice, firstVisit, nextVisit, diagnosis, procedure: text(data, "procedure").slice(0, 200) || null } };
 }
 
 export async function addPrescription(patientId: number, _: FormState, data: FormData): Promise<FormState> {
   const user = await requirePrescriber();
   const { values, error } = prescriptionFields(data);
   if (!values) return { error };
-  const [booked] = await db()
-    .select({ id: appointments.id })
+  const visits = await db()
+    .select()
     .from(appointments)
-    .where(and(eq(appointments.patientId, patientId), inArray(appointments.status, ["scheduled", "arrived", "visited"])))
-    .limit(1);
-  if (!booked) return { error: "Prescriptions can be added once an appointment is booked" };
-  await db().insert(prescriptions).values({ ...values, patientId, createdBy: user.id });
+    .where(and(eq(appointments.patientId, patientId), inArray(appointments.status, ["scheduled", "arrived", "visited"])));
+  if (!visits.length) return { error: "Prescriptions can be added once an appointment is booked" };
+  await db().insert(prescriptions).values({ ...values, patientId, createdBy: user.id, comingVisits: prescriptionDefaults(visits, null).comingVisits });
   refresh();
   return { success: "Prescription added" };
 }

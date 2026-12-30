@@ -24,6 +24,9 @@ export function greeting(now: Date) {
 /** YYYY-MM-DD in clinic time. */
 export const clinicDay = (d = new Date()) => isoDay.format(d);
 
+/** "2026-12-30" as "Wed, 30 Dec 2026". */
+export const dayText = (day: string) => formatDate(new Date(`${day}T12:00:00+05:00`));
+
 export const isDay = (value: unknown): value is string =>
   typeof value === "string" &&
   /^\d{4}-\d{2}-\d{2}$/.test(value) &&

@@ -8,7 +8,7 @@
     "start": "npm run db:migrate && next start",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
-    "db:local": "node scripts/db-local.mjs",
+    "db:local": "node --env-file-if-exists=.env scripts/db-local.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
     "test": "tsx --test tests/unit.test.ts"

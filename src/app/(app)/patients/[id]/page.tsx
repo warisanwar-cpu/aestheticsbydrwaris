@@ -162,10 +162,11 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
             content: (
           <PrescriptionsSection
             patientId={id}
+            patientName={patient.name ?? formatPhone(patient.phone)}
             prescriptions={file.prescriptions}
             medicineNames={medicineNames}
             procedures={[...new Set([...care.procedures.map((plan) => plan.name), ...visits.flatMap((visit) => [visit.treatmentDone, visit.treatment])].filter((name) => name !== null))]}
-            defaults={prescriptionDefaults(visits)}
+            defaults={prescriptionDefaults(visits, patient.treatment)}
             medicalHistory={patient.medicalHistory}
             doctor={user.role === "doctor" ? user.name : (clinic.doctors[0] ?? "")}
             isPatient={file.kind === "patient"}

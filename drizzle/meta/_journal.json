@@ -71,6 +71,13 @@
       "when": 1798611044880,
       "tag": "0009_chat_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798612130067,
+      "tag": "0010_prescription_visits",
+      "breakpoints": true
     }
   ]
 }

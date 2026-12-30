@@ -153,7 +153,9 @@ export const payments = pgTable(
   (t) => [index("payments_patient_idx").on(t.patientId), index("payments_paid_idx").on(t.paidAt)],
 );
 
-export type Medicine = { name: string; dose: string; frequency: string; duration: string; instructions: string };
+/** `start` is a day like 2026-12-30; prescriptions from before it existed have none. */
+export type Medicine = { name: string; dose: string; frequency: string; start?: string; duration: string; instructions: string };
+export type ComingVisit = { at: string; treatment: string | null };
 
 export const prescriptions = pgTable(
   "prescriptions",
@@ -168,8 +170,11 @@ export const prescriptions = pgTable(
     diagnosis: text("diagnosis"),
     medicines: jsonb("medicines").$type<Medicine[]>().notNull(),
     advice: text("advice"),
-    // Printed on the prescription; not an appointment.
+    // Both are printed on the prescription; changing them does not change an appointment.
+    firstVisit: date("first_visit"),
     nextVisit: date("next_visit"),
+    // The bookings after this day, as they were when it was written.
+    comingVisits: jsonb("coming_visits").$type<ComingVisit[]>().notNull().default([]),
     createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: time("created_at").notNull().defaultNow(),
   },
